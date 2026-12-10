@@ -15,3 +15,5 @@ config.yaml
 __pycache__/
 *.pyc
 .venv/
+demo/home/
+.claude/

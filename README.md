@@ -1,93 +1,189 @@
-# YWH AutoHunter
+<div align="center">
 
-Vigila YesWeHack y, cuando entra un programa (o cambia su scope/reglas), lanza el pipeline
-respetando SUS reglas. Claude solo interviene sobre resúmenes pequeños → pocos tokens.
+# AutoHunter
 
+**Rules-aware bug bounty automation.**
+Continuous recon, n-day matching, mobile analysis and client audits —
+where *every* packet is gated by the target program's own rules.
+
+[![CI](https://github.com/carlos1219/autohunter/actions/workflows/ci.yml/badge.svg)](https://github.com/carlos1219/autohunter/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.11-3776AB?logo=python&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-250%2B-brightgreen)
+![Lint](https://img.shields.io/badge/lint-ruff-D7FF64)
+![License](https://img.shields.io/badge/license-MIT-blue)
+![LLM](https://img.shields.io/badge/LLM-Claude-D97757)
+
+<img src="docs/img/overview.png" alt="AutoHunter control panel" width="900">
+
+</div>
+
+---
+
+## Why
+
+Most bug bounty automation is a loop of `subfinder | httpx | nuclei` pointed at a scope list.
+That gets researchers banned: many programs forbid scanners outright, others cap requests per
+second, require a custom `User-Agent`, exclude login-protected areas in free-text, or don't pay for
+CVEs younger than 30 days.
+
+**AutoHunter treats the program's rules as the source of truth.** An LLM (Claude) reads each
+program's rules *once* and writes a machine-readable policy; deterministic code enforces it on every
+request. When in doubt, it falls back to passive.
+
+| Layer | What it can do |
+|---|---|
+| Local regex over the rules | Only **forbid** things and pick up obvious mandatory headers. Never enables anything. |
+| Policy written by Claude (`source=claude`) | The **only** thing that can enable HTTP probing or active scanning. |
+| Ambiguity | `forbidden` / `unknown` → passive only. |
+
+## Highlights
+
+- 🛰️ **Program watcher** — diffs YesWeHack's public API (plus HackerOne / Intigriti adapters and
+  manual platforms) and reacts to new programs or changed scope/rules within one cycle.
+- 🧭 **Scope engine** — wildcard specificity, free-text out-of-scope, per-program rate limits and
+  mandatory headers; `Scope.allows()` sits in front of every target, with its own test suite.
+- 🔎 **Recon pipeline** — subfinder → dnsx → httpx fingerprinting, passive Wayback/CommonCrawl/OTX
+  mining, archived-JS analysis, and nuclei *only* when the policy says `allowed`/`limited`.
+- 🧬 **n-day engine** — a live technology inventory of every in-scope host; new nuclei templates and
+  CISA KEV entries are matched daily ("who runs Grafana 10.2 across all my programs?"), with
+  per-program embargo windows.
+- 📱 **Mobile** — downloads in-scope Android apps from Google Play (apkeep, own account only) and
+  runs static analysis with jadx: endpoints, secrets, Firebase, exported components, WebView bridges.
+- 🧹 **False-positive reduction** — automatic re-verification, noise learned per template, library
+  code filtering and a score (severity × exploitability × bounty × freshness − noise).
+- 🏢 **Client audits** — for your own customers: a signed authorization letter (self-hosted
+  DocuSeal), validity windows enforced on every run, an active audit profile (katana, nuclei DAST,
+  ffuf, naabu) and a **PDF pentest report** generated from the evidence.
+- 🛡️ **Egress guard** — every tool's outbound traffic goes through a local proxy that only lets
+  in-scope hosts through and logs each connection.
+- 🖥️ **Control panel** — a zero-dependency local web UI with live scan progress, scan history,
+  job queue, triage workflow and per-program dossiers.
+- 💸 **Token-frugal LLM use** — the pipeline itself never calls an LLM. Claude only sees small
+  digests (≈20 relevant sentences of rules, ≤7k-char triage queues), on a schedule.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Platforms
+      YWH[YesWeHack API]
+      H1[HackerOne API]
+      INT[Intigriti API]
+      MAN[Manual programs<br/>& own clients]
+    end
+    YWH & H1 & INT & MAN --> W[watch<br/>diff in SQLite]
+    W -->|rules| Q[(LLM queue)]
+    Q --> C{{Claude<br/>scheduled task}}
+    C -->|policy.json| P[Policy gate<br/>+ Scope.allows]
+    W --> R[recon<br/>subfinder · dnsx · httpx]
+    R --> P
+    P -->|passive / probe| PV[passive mining<br/>Wayback · JS · OTX]
+    P -->|allowed / limited| A[active<br/>nuclei · katana · ffuf]
+    P --> M[mobile<br/>apkeep · jadx]
+    P --> N[n-day<br/>KEV · new templates]
+    A & PV & M & N --> E[[egress proxy<br/>scope-checked]]
+    E --> F[(findings · inventory<br/>SQLite)]
+    F --> V[re-verify · FP scoring]
+    V -->|triage digest| Q
+    F --> UI[Control panel]
+    F --> RP[PDF report]
 ```
-Programador de tareas (cada 2 h, sin LLM, coste 0)
-  watch ── API pública YWH → diff en SQLite → Telegram "🆕 programa"
-    │      heurística de reglas (solo puede PROHIBIR) + reglas a la cola de Claude
-  recon ── subfinder (pasivo) → filtro scope/OOS → dnsx → httpx -td (versiones/tecnología)
-  mobile ─ APK que dejes en data/programs/<slug>/apk/ → jadx (estático, sin ejecutar) → endpoints,
-           secretos, Firebase, manifest; MobSF opcional. No descarga binarios de mirrors.
-  repos ── repos GitHub en scope → osv-scanner (deps vulnerables) + gitleaks
-  active ─ nuclei (sin dos/fuzz/intrusive/bruteforce, rate-limit y cabeceras del programa)
-           ⚠ SOLO si Claude ha leído las reglas y dicen allowed/limited
-  nday ─── diario: nuclei -ut y SOLO templates nuevos contra todo el inventario permitido
-           + CISA KEV nuevos × tecnologías detectadas en todos los programas
-  triage ─ hallazgos medium+ → data/llm_queue/triage_*.md (≤7k caracteres)
 
-Tarea programada de Claude (CLAUDE_TASK.md)
-  rules_*.json  → data/programs/<slug>/policy.json  (desbloquea el activo)
-  triage_*.md   → descarta FPs, verifica ≤5 a mano, Telegram con los buenos
+More detail and the reasoning behind each decision: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Screenshots
+
+| Platforms home | Findings triage |
+|---|---|
+| <img src="docs/img/home.png" width="440"> | <img src="docs/img/findings.png" width="440"> |
+| **Program page (live)** | **Inventory · "who runs X?" · replicate a CVE** |
+| <img src="docs/img/program.png" width="440"> | <img src="docs/img/inventory.png" width="440"> |
+
+**Client report** — generated from the evidence, following a fixed pentest template
+([sample PDF](docs/sample-report.pdf)):
+
+<img src="docs/img/report-1.png" width="380"> <img src="docs/img/report-2.png" width="380">
+
+> All screenshots use the built-in demo dataset: fictitious companies on `.example` domains.
+
+## Try it in 30 seconds (no scanning)
+
+```bash
+pip install -r requirements.txt
+python demo/seed_demo.py                 # fictitious programs, findings and a client
 ```
 
-## Panel de control
-
-Doble clic en **AutoHunter** (Escritorio) → arranca el servidor oculto si no está corriendo y abre el
-panel en una ventana tipo app de Chrome. A mano: `python dashboard.py` → http://127.0.0.1:8765 (solo local, solo lectura). Pipeline en vivo, programas
-con su política y scope, hallazgos, inventario "¿quién corre X?", cola/triaje de Claude y log.
-
-Acciones desde el panel: **Lanzar ronda**, **+ Inscribir** (pestaña Programas → Todos),
-**Pausar/Reanudar** un programa (ficha del programa) y **Ajustes** (Telegram y MobSF).
-Las acciones exigen un token de sesión incrustado en la página y Host/Origin locales.
-
-### Dossier por empresa
-
-Ficha del programa → **⬇ Dossier** (todo) o **⬇ Novedades** (solo lo nuevo desde la última descarga),
-o `python hunter.py export <slug> [--novedades]`. Se guarda también en `data/exports/`.
-`dossier.html` se imprime a PDF desde el navegador.
-
-### Telegram
-
-Ajustes → pega el token de @BotFather, manda `/start` al bot y pulsa Conectar (detecta el chat).
-Comandos: `/estado`, `/hallazgos`, `/quien <tecnología>`, `/ronda`, `/ayuda`. El bot solo
-responde a tu chat y solo mientras el panel está abierto; los avisos del pipeline llegan siempre.
-
-### Desarrollo
-
-Tests y lint (los mismos que corre GitHub Actions en cada PR):
-
-```
-pip install -r requirements-dev.txt
-ruff check . && pytest
+```powershell
+$env:AH_HOME="demo\home"; python dashboard.py 8765
 ```
 
+Open <http://127.0.0.1:8765>. The demo never sends a packet anywhere.
 
-`main` = lo que ejecuta la tarea programada (carpeta `YWH_AutoHunter`). Las ramas se trabajan en
-el worktree `YWH_AutoHunter-dev`; `run_dev_panel.cmd` levanta el panel de esa rama en el puerto
-8766 usando los datos reales (`AH_HOME`) y sin bot.
+## Real setup
 
-## Replicar n-days / bugs de open source
+AutoHunter runs on Windows 11 with the security tooling inside WSL (Ubuntu).
 
-```
-python hunter.py replicate CVE-2021-40438
-```
-
-dice qué programas tienen el producto afectado **en el rango vulnerable** (NVD), si está en KEV, si hay
-template de nuclei y si el programa permite comprobarlo (también desde Inventario → Replicar CVE).
-A diario, las versiones detectadas se cruzan con NVD (sin DoS) y retire.js revisa los JS archivados.
-
-Cuando salga (o tu compañero encuentre) un bug en un proyecto OSS:
-
-```
-python hunter.py who-runs grafana
+```bash
+wsl bash install_wsl_tools.sh            # subfinder, dnsx, httpx, nuclei, katana, ffuf, naabu, apkeep…
+pip install -r requirements.txt
+cp config.example.yaml config.yaml       # platform handle, Telegram, auditor name…
+python hunter.py baseline                # register current programs without scanning any
+powershell -ExecutionPolicy Bypass -File register_task.ps1   # every 2 h
 ```
 
-lista todos los hosts en scope, de todos los programas inscritos, que lo ejecutan (con la
-versión si httpx la detecta). Para tener inventario de programas que ya existían:
-`python hunter.py enroll <slug>`.
+Then schedule a Claude task with [CLAUDE_TASK.md](CLAUDE_TASK.md) (rules → policy, triage).
+Full guide in Spanish: [docs/GUIA.md](docs/GUIA.md).
 
-## Puesta en marcha
+### CLI cheatsheet
 
-1. `config.yaml`: token y chat_id de Telegram (y api_key de MobSF si quieres APKs analizados).
-2. `python hunter.py baseline` (hecho el 25/11/2026: 52 programas registrados sin escanear).
-3. `powershell -ExecutionPolicy Bypass -File register_task.ps1`
-4. Tarea programada de Claude cada 4 h con el contenido de `CLAUDE_TASK.md`.
+```text
+python hunter.py run [auto|pf:<platform>|<slug>]   one round, optionally scoped
+python hunter.py who-runs grafana                  every in-scope host running it
+python hunter.py replicate CVE-2021-40438          affected programs, KEV, template, allowed?
+python hunter.py rules-digest 10                   compact rules for the LLM
+python hunter.py finding-status 12,13 descartado "reason"
+```
 
-## Límites deliberados
+## Safety by design
 
-- Nada activo sin política escrita por Claude a partir de las reglas; ante duda → pasivo.
-- Sin fuerza bruta, DoS, fuzzing intrusivo, ni pruebas fuera de scope/OOS.
-- Nunca envía informes a YWH: los candidatos los valida y reporta el operador.
-- Scopes con ruta (`host/app/*`) o tipo `other` raro van a revisión manual, no se escanean.
+- Nothing active without a policy derived from the program's rules; doubt → passive.
+- nuclei always excludes `dos, fuzz, intrusive, bruteforce, default-login` plus per-program tags.
+- Per-program `max_rps` (global ceiling 5) with a **canary**: a 429 or WAF challenge stops the run.
+- Client work requires a signed letter *and* a valid date window, checked on every use.
+- The panel binds to `127.0.0.1`, uses a per-session token and checks Host/Origin
+  (CSRF and DNS-rebinding safe) — covered by tests.
+- Reports are **never** submitted automatically: a human validates and submits.
+- `data/` and `config.yaml` never leave the machine.
+
+## Project layout
+
+```text
+ah/            pipeline modules (scope, policy, stages, passive, nday, mobile, verify, report…)
+ah/scans/      extra scans: CDN bypass, API discovery, client active audit
+dashboard/     single-file control panel (vanilla JS)
+demo/          fictitious dataset for screenshots and demos
+tests/         pytest suite (scope, policy, panel security, reports, signing…)
+docs/          architecture, roadmap, Spanish usage guide
+```
+
+## Tech
+
+Python 3.11 · SQLite · reportlab · requests · Go security tooling (ProjectDiscovery suite, ffuf)
+· jadx / apkeep · DocuSeal · Claude for rule reading and triage · GitHub Actions (ruff + pytest).
+
+## Built with an AI pair
+
+Development followed a strict loop with Claude Code as a pair programmer: one `feat/*` branch per
+improvement → PR to `dev` → CI → `main`. The rules Claude follows in this repo are in
+[CLAUDE.md](CLAUDE.md); the scheduled task it runs is in [CLAUDE_TASK.md](CLAUDE_TASK.md).
+
+## Disclaimer
+
+For authorized security testing only: public bug bounty programs within their published rules, or
+systems whose owner has given written permission. You are responsible for how you use it.
+
+## Author
+
+**Carlos León Arjona** — security researcher & pentester · [GitHub](https://github.com/carlos1219)
+
+Licensed under the [MIT License](LICENSE).
