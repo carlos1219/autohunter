@@ -1,0 +1,889 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AutoHunter · Control</title>
+<link rel="icon" href="/icon.png">
+<meta name="theme-color" content="#07090c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#07090c; --bg2:#0c1016; --panel:#10151c; --line:#1c2430; --line2:#283344;
+  --tx:#d8e1ec; --mut:#7d8a9c; --dim:#4c5868;
+  --acc:#b6ff3b; --acc2:#3bf0ff;
+  --crit:#ff3b6b; --high:#ff8a3b; --med:#ffd23b; --low:#3bb4ff; --info:#7d8a9c;
+  --mono:'JetBrains Mono',ui-monospace,monospace; --sans:'Space Grotesk',system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--tx);font:14px/1.45 var(--sans)}
+body{min-height:100vh;overflow-x:hidden;
+  background:
+   radial-gradient(1200px 600px at 85% -10%, rgba(182,255,59,.07), transparent 60%),
+   radial-gradient(900px 500px at -10% 110%, rgba(59,240,255,.05), transparent 60%),
+   var(--bg)}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.35;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+  background-size:48px 48px;mask-image:radial-gradient(ellipse at 50% 0%,#000 10%,transparent 70%)}
+a{color:var(--acc2);text-decoration:none}
+.mono{font-family:var(--mono)}
+.wrap{max-width:1480px;margin:0 auto;padding:0 28px 60px;position:relative}
+
+/* ---------- top bar */
+header{display:flex;align-items:center;gap:22px;padding:22px 0 18px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:34px;height:34px;border:1.5px solid var(--acc);display:grid;place-items:center;position:relative}
+.logo::after{content:"";width:10px;height:10px;background:var(--acc);box-shadow:0 0 18px var(--acc)}
+.brand h1{font-size:19px;font-weight:700;letter-spacing:.02em}
+.brand h1 span{color:var(--acc)}
+.brand small{display:block;font:11px var(--mono);color:var(--mut);letter-spacing:.12em;text-transform:uppercase}
+.status{margin-left:auto;display:flex;gap:26px;align-items:center;font:12px var(--mono);color:var(--mut)}
+.status b{color:var(--tx);font-weight:500}
+.pulse{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border:1px solid var(--line2);font:600 11px var(--mono);letter-spacing:.14em}
+.pulse i{width:8px;height:8px;border-radius:50%;background:var(--dim)}
+.pulse.run{border-color:var(--acc);color:var(--acc)}
+.pulse.run i{background:var(--acc);animation:p 1.2s infinite}
+@keyframes p{0%{box-shadow:0 0 0 0 rgba(182,255,59,.7)}100%{box-shadow:0 0 0 10px rgba(182,255,59,0)}}
+
+/* ---------- pipeline strip */
+.pipe{display:grid;grid-template-columns:repeat(8,1fr);gap:0;margin:22px 0 8px;border:1px solid var(--line);background:var(--bg2)}
+.stage{padding:12px 14px;border-right:1px solid var(--line);position:relative;min-width:0}
+.stage:last-child{border-right:0}
+.stage .n{font:10px var(--mono);color:var(--dim);letter-spacing:.1em}
+.stage .t{font-weight:600;font-size:13px;margin:2px 0}
+.stage .d{font:11px var(--mono);color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stage.on{background:linear-gradient(180deg,rgba(182,255,59,.12),transparent)}
+.stage.on::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:var(--acc);box-shadow:0 0 12px var(--acc);animation:scan 1.6s linear infinite}
+.stage.on .t{color:var(--acc)}
+@keyframes scan{0%{opacity:.3}50%{opacity:1}100%{opacity:.3}}
+
+/* ---------- tabs */
+nav{display:flex;gap:2px;margin:22px 0 18px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:thin}
+nav button{white-space:nowrap;flex:0 0 auto}
+nav button{background:none;border:0;color:var(--mut);font:500 13px var(--sans);padding:11px 16px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;letter-spacing:.02em}
+nav button:hover{color:var(--tx)}
+nav button.act{color:var(--acc);border-color:var(--acc)}
+nav button .c{font:11px var(--mono);color:var(--dim);margin-left:6px}
+section{display:none;animation:in .25s ease}
+section.act{display:block}
+@keyframes in{from{opacity:0;transform:translateY(4px)}}
+
+/* ---------- KPI */
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:14px}
+.kpi{background:var(--panel);border:1px solid var(--line);padding:16px 18px;position:relative;overflow:hidden}
+.kpi .l{font:11px var(--mono);color:var(--mut);letter-spacing:.1em;text-transform:uppercase}
+.kpi .v{font:700 34px/1.1 var(--sans);margin-top:8px;letter-spacing:-.02em}
+.kpi .s{font:11px var(--mono);color:var(--dim);margin-top:4px}
+.kpi.hl .v{color:var(--acc)}
+.kpi::after{content:"";position:absolute;right:-1px;top:-1px;width:14px;height:14px;border-top:1px solid var(--line2);border-right:1px solid var(--line2)}
+
+.grid2{display:grid;grid-template-columns:1.25fr 1fr;gap:14px;margin-top:14px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-top:14px}
+.card{background:var(--panel);border:1px solid var(--line);padding:18px;min-width:0}
+.card h3{font:600 12px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mut);margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.card h3::before{content:"";width:6px;height:6px;background:var(--acc)}
+
+/* severity bars */
+.sevbar{display:flex;height:10px;background:var(--bg2);margin:6px 0 16px;overflow:hidden}
+.sevbar div{height:100%;transition:width .5s}
+.sevrow{display:grid;grid-template-columns:90px 1fr 50px;gap:10px;align-items:center;font:12px var(--mono);margin:7px 0}
+.sevrow .track{height:6px;background:var(--bg2)}
+.sevrow .track div{height:100%}
+.sev{display:inline-block;font:600 10px var(--mono);padding:2px 7px;letter-spacing:.08em;text-transform:uppercase;border:1px solid}
+.sev.critical{color:var(--crit);border-color:var(--crit);background:rgba(255,59,107,.08)}
+.sev.high{color:var(--high);border-color:var(--high);background:rgba(255,138,59,.08)}
+.sev.medium{color:var(--med);border-color:var(--med);background:rgba(255,210,59,.06)}
+.sev.low{color:var(--low);border-color:var(--low)}
+.sev.info{color:var(--info);border-color:var(--line2)}
+
+/* tables */
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font:500 10px var(--mono);color:var(--dim);letter-spacing:.12em;text-transform:uppercase;padding:9px 10px;border-bottom:1px solid var(--line2);position:sticky;top:0;background:var(--panel)}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+tr.click{cursor:pointer}
+tr.click:hover td{background:rgba(182,255,59,.035)}
+td.m{font-family:var(--mono);font-size:12px}
+.tbl{max-height:640px;overflow:auto}
+.tag{display:inline-block;font:11px var(--mono);padding:1px 7px;margin:2px 3px 2px 0;background:var(--bg2);border:1px solid var(--line);color:var(--mut)}
+.tag.ver{color:var(--acc2);border-color:rgba(59,240,255,.3)}
+.pol{font:600 10px var(--mono);letter-spacing:.08em;padding:3px 8px;text-transform:uppercase}
+.pol.allowed,.pol.limited{color:var(--acc);background:rgba(182,255,59,.1)}
+.pol.forbidden{color:var(--crit);background:rgba(255,59,107,.08)}
+.pol.unknown,.pol.none,.pol.limited-hold{color:var(--mut);background:var(--bg2)}
+.pol.paused{color:var(--med);background:rgba(255,210,59,.08)}
+.btn{background:var(--bg2);border:1px solid var(--line2);color:var(--tx);font:600 11px var(--mono);letter-spacing:.08em;padding:8px 13px;cursor:pointer;text-transform:uppercase;transition:.15s}
+.btn:hover{border-color:var(--acc);color:var(--acc)}
+.btn.pri{background:var(--acc);color:#0a0d12;border-color:var(--acc)}
+.btn.pri:hover{filter:brightness(1.1);color:#0a0d12}
+.btn.warn:hover{border-color:var(--med);color:var(--med)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.sm{padding:4px 9px;font-size:10px}
+a.btn{display:inline-block;text-decoration:none}
+.field{display:grid;gap:6px;margin:12px 0}
+.field label{font:11px var(--mono);color:var(--mut);letter-spacing:.08em;text-transform:uppercase}
+.field input{background:var(--bg2);border:1px solid var(--line2);color:var(--tx);font:13px var(--mono);padding:10px 12px;outline:none}
+.field input:focus{border-color:var(--acc)}
+.field select,.field textarea{background:var(--bg2);border:1px solid var(--line2);color:var(--tx);font:13px var(--mono);padding:10px 12px;outline:none;width:100%}
+.field textarea{min-height:64px;resize:vertical}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0 16px}
+.cst{font:600 10px var(--mono);padding:2px 7px;letter-spacing:.06em;text-transform:uppercase;border:1px solid}
+.cst.ok{color:var(--acc);border-color:var(--acc)}
+#top{margin-bottom:10px}
+#top button{font-size:14px;padding:12px 18px}
+#wsBar{align-items:center;gap:12px;margin:4px 0 0}
+#wsBar b{font:600 18px var(--sans);letter-spacing:-.01em}
+#tabs{margin-top:8px}
+.pcard{cursor:pointer;transition:.15s}
+.pcard:hover{border-color:var(--acc)}
+.pcard.dis{cursor:default;opacity:.6}.pcard.dis:hover{border-color:var(--line)}
+.pk{display:flex;gap:22px;margin-top:12px}
+.pk div{font:11px var(--mono);color:var(--mut);letter-spacing:.06em;text-transform:uppercase}
+.pk b{display:block;font:700 24px/1.1 var(--sans);color:var(--tx);letter-spacing:-.02em;text-transform:none}.cst.no{color:var(--med);border-color:var(--med)}.cst.off{color:var(--crit);border-color:var(--crit)}
+.steps{font:12px/1.7 var(--mono);color:var(--mut);padding-left:18px}
+.steps b{color:var(--tx)}
+.ev{display:grid;grid-template-columns:54px 1fr auto;gap:14px;align-items:start;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--line2);padding:12px 14px;margin-bottom:8px}
+.ev.unseen{border-left-color:var(--acc)}
+.ev .pr{font:700 18px var(--mono);text-align:center;line-height:1.1}
+.ev .pr small{display:block;font:10px var(--mono);color:var(--dim);letter-spacing:.08em}
+.ev .tt{font-size:13px;word-break:break-all}
+.ev .meta{font:11px var(--mono);color:var(--mut);margin-top:3px}
+.ev details summary{font:11px var(--mono);color:var(--dim);cursor:pointer;margin-top:4px}
+.ok-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--dim);margin-right:6px}
+.ok-dot.on{background:var(--acc);box-shadow:0 0 8px var(--acc)}
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(30px);opacity:0;background:var(--panel);border:1px solid var(--acc);color:var(--tx);font:12px var(--mono);padding:12px 18px;z-index:40;transition:.25s;max-width:90vw;pointer-events:none}
+#toast.show{opacity:1;transform:translateX(-50%)}
+#toast.err{border-color:var(--crit)}
+.src{font:10px var(--mono);color:var(--dim)}
+.empty{color:var(--dim);font:12px var(--mono);padding:24px 0;text-align:center}
+
+/* log */
+.log{font:12px/1.6 var(--mono);background:#05070a;border:1px solid var(--line);padding:14px 16px;height:560px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+.log .ts{color:var(--dim)}
+.log .err{color:var(--crit)}
+.log .ok{color:var(--acc)}
+.log .tool{color:var(--acc2)}
+.log .warn{color:var(--med)}
+
+/* running */
+.runlist div{display:flex;justify-content:space-between;font:12px var(--mono);padding:8px 0;border-bottom:1px dashed var(--line)}
+.runlist .tn{color:var(--acc)}
+
+/* inputs */
+.bar{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+input[type=search]{background:var(--bg2);border:1px solid var(--line2);color:var(--tx);font:13px var(--mono);padding:10px 14px;width:360px;outline:none}
+input[type=search]:focus{border-color:var(--acc)}
+.chip{background:var(--bg2);border:1px solid var(--line2);color:var(--mut);font:11px var(--mono);padding:6px 11px;cursor:pointer;letter-spacing:.06em}
+.chip.on{color:var(--bg);background:var(--acc);border-color:var(--acc)}
+.hint{font:12px var(--mono);color:var(--dim)}
+
+/* tech cloud */
+.tech{display:flex;flex-wrap:wrap;gap:6px}
+.tech button{background:var(--bg2);border:1px solid var(--line);color:var(--tx);font:12px var(--mono);padding:5px 10px;cursor:pointer}
+.tech button:hover{border-color:var(--acc);color:var(--acc)}
+.tech button em{font-style:normal;color:var(--dim);margin-left:6px}
+
+/* timeline */
+.spark{display:flex;align-items:flex-end;gap:3px;height:90px}
+.spark div{flex:1;background:linear-gradient(180deg,var(--acc),rgba(182,255,59,.15));min-height:2px;position:relative}
+.spark div:hover::after{content:attr(data-t);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font:10px var(--mono);background:var(--bg);border:1px solid var(--line2);padding:2px 6px;white-space:nowrap}
+
+/* ficha a página completa */
+#det .detbar{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+#det h2{font:700 28px/1.15 var(--sans);letter-spacing:-.02em;margin:4px 0 6px}
+#detBody .kv{max-width:1100px}
+.dhead{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.dsub{font:12px var(--mono);color:var(--mut);margin-top:2px}
+.live{border:1px solid var(--line2);background:var(--panel);padding:16px 18px;margin-bottom:14px}
+.live.on{border-color:var(--acc);box-shadow:0 0 0 1px rgba(182,255,59,.15),0 0 40px rgba(182,255,59,.06)}
+.live .ttl{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.live .ttl b{font:600 15px var(--sans)}
+.blink{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--acc);margin-right:8px;animation:bl 1.1s infinite}
+@keyframes bl{50%{opacity:.2}}
+.steps5{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:14px 0 10px}
+.steps5 div{border-top:3px solid var(--line2);padding:8px 4px 0;font:11px var(--mono);color:var(--dim);letter-spacing:.04em}
+.steps5 div b{display:block;font:600 12px var(--sans);color:var(--mut);letter-spacing:0;margin-bottom:2px}
+.steps5 .done{border-color:var(--acc2)}.steps5 .done b{color:var(--tx)}
+.steps5 .running{border-color:var(--acc)}.steps5 .running b{color:var(--acc)}
+.bar2{height:6px;background:var(--bg2);overflow:hidden}.bar2 div{height:100%;background:var(--acc);transition:width .6s}
+.kp4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+.kp4 .kpi .v{font-size:28px}
+.wl .row{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:9px 0;border-top:1px solid var(--line);font-size:13px}
+.wl .row:first-child{border-top:0}
+.flag{font:600 10px var(--mono);padding:2px 7px;border:1px solid;letter-spacing:.06em;text-transform:uppercase}
+.flag.red{color:var(--crit);border-color:var(--crit)}.flag.yel{color:var(--med);border-color:var(--med)}.flag.blu{color:var(--low);border-color:var(--low)}
+details.tech>summary{cursor:pointer;font:600 12px var(--mono);color:var(--mut);letter-spacing:.12em;padding:12px 0;list-style:none}
+@media (max-width:900px){.kp4{grid-template-columns:repeat(2,1fr)}.steps5{grid-template-columns:repeat(3,1fr)}}
+/* drawer */
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(760px,96vw);background:var(--bg2);border-left:1px solid var(--line2);transform:translateX(100%);transition:transform .28s cubic-bezier(.2,.8,.2,1);z-index:20;overflow:auto;padding:26px 28px}
+.drawer.open{transform:none;box-shadow:-30px 0 80px rgba(0,0,0,.6)}
+.drawer h2{font-size:22px;margin:6px 0 4px}
+.drawer .x{position:absolute;right:20px;top:18px;background:none;border:1px solid var(--line2);color:var(--mut);font:16px var(--mono);width:32px;height:32px;cursor:pointer}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:6px 14px;font:12px var(--mono);margin:12px 0}
+.kv span:nth-child(odd){color:var(--dim)}
+pre.box{font:12px/1.55 var(--mono);background:#05070a;border:1px solid var(--line);padding:14px;white-space:pre-wrap;color:var(--tx);max-height:520px;overflow:auto}
+.note{font:12px var(--mono);color:var(--med);border-left:2px solid var(--med);padding:6px 12px;margin:10px 0;background:rgba(255,210,59,.04)}
+footer{margin-top:40px;font:11px var(--mono);color:var(--dim);display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:14px}
+
+@media (max-width:1100px){.kpis{grid-template-columns:repeat(3,1fr)}.grid2,.grid3{grid-template-columns:1fr}.pipe{grid-template-columns:repeat(4,1fr)}.stage:nth-child(4){border-right:0}.status>div:not(.pulse){display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand"><div class="logo"></div><div><h1>Auto<span>Hunter</span></h1><small>bug bounty · control panel · your_handle</small></div></div>
+  <div class="status">
+    <div>último watch <b id="lastWatch">—</b></div>
+    <div>próxima ronda <b id="nextRun">—</b></div>
+    <div>n-day <b id="lastNday">—</b></div>
+    <div class="pulse" id="pulse"><i></i><span>IDLE</span></div>
+    <button class="btn pri" id="runBtn" onclick="doRun()">&#9654; Lanzar ronda</button>
+    <button class="btn warn" id="pauseBtn" onclick="togglePause()">&#10074;&#10074; Pausar ronda automática</button>
+  </div>
+</header>
+
+<div class="note" id="pausedBanner" style="display:none;margin-top:16px;font-size:13px;border-color:var(--med)">&#10074;&#10074; <b>Ronda automática en pausa.</b> No arrancará sola cada 2 h. Puedes seguir lanzando escaneos a mano (Escanear en una empresa, Lanzar ronda en una plataforma). <a href="#" onclick="if(confirm('¿Parar TODO lo que esté escaneando ahora, también lo lanzado a mano?'))act('stop_all');return false">Parar todo ahora</a></div>
+<div class="pipe" id="pipe"></div>
+
+<nav id="top">
+  <button data-v="home" class="act">Plataformas</button>
+  <button data-v="emp">Mis empresas <span class="c" id="cCli"></span></button>
+  <button data-v="st">Ajustes <span class="c" id="cSt"></span></button>
+</nav>
+<div class="bar" id="wsBar" style="display:none"><button class="btn sm" onclick="topView('home')">&larr; Plataformas</button><b id="wsName"></b><span class="hint" id="wsHint"></span></div>
+<nav id="tabs" style="display:none">
+  <button data-t="cli" id="tabCli" style="display:none">Empresas</button>
+  <button data-t="ov">Resumen</button>
+  <button data-t="nv">Novedades <span class="c" id="cNv"></span></button>
+  <button data-t="pr">Programas <span class="c" id="cPr"></span></button>
+  <button data-t="fi">Hallazgos <span class="c" id="cFi"></span></button>
+  <button data-t="in">Inventario / n-day <span class="c" id="cIn"></span></button>
+  <button data-t="cl">Claude <span class="c" id="cCl"></span></button>
+  <button data-t="lg">Actividad</button>
+</nav>
+
+<!-- RESUMEN -->
+<section id="ov">
+  <div class="kpis" id="kpis"></div>
+  <div class="grid2">
+    <div class="card"><h3>Hallazgos por severidad</h3><div id="sevBlock"></div></div>
+    <div class="card"><h3>Ahora mismo</h3><div id="nowBlock"></div></div>
+  </div>
+  <div class="grid3">
+    <div class="card"><h3>Hallazgos / día</h3><div class="spark" id="spark"></div><div class="hint" id="sparkHint" style="margin-top:8px"></div></div>
+    <div class="card"><h3>Por fuente</h3><div id="srcBlock"></div></div>
+    <div class="card"><h3>Últimos hallazgos</h3><div id="recentBlock"></div></div>
+  </div>
+</section>
+
+<!-- NOVEDADES -->
+<section id="nv">
+  <div class="bar" id="nvChips"></div>
+  <div class="bar"><span class="chip on" id="nvUnseen">solo sin ver</span><button class="btn" onclick="act('events_seen',{all:true}).then(loadEvents)">&#10003; Marcar todo visto</button>
+    <span class="hint">Lo nuevo es lo menos probado: subdominios, URLs, scope, versiones y endpoints aparecidos desde la última ronda.</span></div>
+  <div id="nvList"></div>
+</section>
+
+<!-- PROGRAMAS -->
+<section id="pr">
+  <div class="bar">
+    <input type="search" id="prSearch" placeholder="filtrar programas…">
+    <span class="chip on" data-pf="enrolled">Inscritos</span><span class="chip" data-pf="all">Todos</span>
+    <button class="btn pri" id="prAddBtn" style="display:none;margin-left:auto" onclick="mpNew()">+ Añadir programa</button>
+  </div>
+  <div class="card" id="mpForm" style="display:none;margin-bottom:14px"><h3 id="mpTitle">Añadir programa</h3>
+    <div class="cgrid">
+      <div class="field"><label>Nombre del programa</label><input id="mpName" placeholder="MailerDemo"></div>
+      <div class="field"><label>Enlace al programa</label><input id="mpUrl" placeholder="https://app.secur0.com/programs/..."></div>
+      <div class="field"><label>Scope: dominios, *.comodines, IPs, android:paquete</label><textarea id="mpScope" placeholder="*.ejemplo.com&#10;api.ejemplo.com"></textarea></div>
+      <div class="field"><label>Fuera de scope</label><textarea id="mpOos"></textarea></div>
+      <div class="field"><label>User-Agent que piden</label><input id="mpUa" placeholder="Secur0-tuusuario-ua"></div>
+      <div class="field"><label>Cabecera que piden</label><input id="mpHdr" placeholder="X-Secur0-Username: tuusuario"></div>
+    </div>
+    <div class="field"><label>Reglas del programa (pégalas enteras)</label><textarea id="mpRules" style="min-height:140px"></textarea></div>
+    <div class="note">Hasta que Claude lea las reglas y diga qué se permite, el programa queda en recon pasivo.</div>
+    <div class="bar"><button class="btn pri" onclick="mpSave()">Guardar</button><button class="btn" onclick="$('#mpForm').style.display='none'">Cancelar</button></div>
+  </div>
+  <div class="card tbl"><table><thead><tr><th>Programa</th><th>Política</th><th>Activo</th><th>Bounty</th><th>Hosts</th><th>URLs</th><th>Hallazgos</th><th>Último recon</th></tr></thead><tbody id="prBody"></tbody></table></div>
+</section>
+
+<!-- HALLAZGOS -->
+<section id="fi">
+  <div class="bar" id="fiChips"></div>
+  <div class="bar" id="fiStChips"></div>
+  <div class="bar"><span class="chip" id="fiGroup">agrupar por patrón</span><span class="hint">Ordenado por score: severidad + explotabilidad + bounty + frescura − ruido. Las pistas de falso positivo bajan la prioridad, no descartan.</span></div>
+  <div class="card tbl"><table><thead><tr><th>Score</th><th>#</th><th>Sev</th><th>Programa</th><th>Fuente / regla</th><th>Objetivo</th><th>Estado</th></tr></thead><tbody id="fiBody"></tbody></table></div>
+  <div class="card tbl" style="margin-top:14px"><h3>Ruido por plantilla</h3>
+    <div class="hint" style="margin:0 0 8px">Por fuente/regla: cuántos salieron, cuántos se descartaron, no se reprodujeron al re-verificar (inestables) o se verificaron. Silenciar una regla cierra sus nuevos y los futuros entran como <b>silenciado</b>; se aprende sola tras varios descartes en ≥2 programas. Reversible.</div>
+    <table><thead><tr><th>Fuente / regla</th><th>Total</th><th>Prog.</th><th>Pend.</th><th>Descart.</th><th>Inestab.</th><th>Verif.</th><th>Recurr.</th><th>Ruido</th><th></th></tr></thead><tbody id="noiseBody"></tbody></table></div>
+</section>
+
+<!-- INVENTARIO -->
+<section id="in">
+  <div class="card" style="margin-bottom:14px">
+    <h3>¿Quién corre…? — replica n-days de proyectos open source</h3>
+    <div class="bar"><input type="search" id="repCve" placeholder="CVE-2021-40438" style="width:220px">
+      <button class="btn pri" onclick="const c=$('#repCve').value.trim();if(c){toast('Consultando NVD…');act('replicate',{cve:c})}">Replicar CVE</button>
+      <span class="hint">Producto y rango afectado (NVD) → hosts del inventario en rango, KEV, template de nuclei y si el programa permite comprobarlo.</span></div>
+    <div class="bar"><input type="search" id="invQ" placeholder="grafana, jira, nginx, wordpress, jquery:1.11…"><span class="hint" id="invHint"></span></div>
+    <div class="tbl" style="max-height:380px"><table><thead><tr><th>Programa</th><th>URL</th><th>Status</th><th>Servidor</th><th>Tecnología</th></tr></thead><tbody id="invBody"></tbody></table></div>
+  </div>
+  <div class="card"><h3>Tecnologías detectadas (clic para buscar)</h3><div class="tech" id="techCloud"></div></div>
+</section>
+
+<!-- CLAUDE -->
+<section id="cl">
+  <div class="grid2" style="margin-top:0">
+    <div class="card"><h3>Cola pendiente para Claude</h3><div id="qBlock"></div>
+      <div class="hint" style="margin-top:12px">La tarea programada de Claude lee esta cola cada 4 h: reglas → política, candidatos → triaje.</div></div>
+    <div class="card"><h3>Informes de triaje</h3><div id="triBlock"></div></div>
+  </div>
+</section>
+
+<!-- AJUSTES -->
+<section id="st">
+  <div class="grid2" style="margin-top:0">
+    <div class="card"><h3>Telegram</h3>
+      <div id="tgState" class="mono" style="font-size:12px;margin-bottom:10px"></div>
+      <ol class="steps">
+        <li>En Telegram abre <b>@BotFather</b> &rarr; <b>/newbot</b> &rarr; copia el token.</li>
+        <li>Pégalo aquí y escribe <b>/start</b> a tu bot nuevo desde el móvil.</li>
+        <li>Pulsa <b>Conectar</b>: detecto tu chat solo y te mando un mensaje.</li>
+      </ol>
+      <div class="field"><label>Token del bot</label><input id="tgToken" type="password" autocomplete="off" placeholder="123456789:AA..."></div>
+      <div class="field"><label>Chat ID (opcional, se detecta solo)</label><input id="tgChat" autocomplete="off" placeholder="auto"></div>
+      <div class="bar"><button class="btn pri" onclick="tgSave()">Conectar</button><button class="btn" onclick="act('telegram_test')">Mensaje de prueba</button></div>
+      <div class="hint">Comandos en el chat: /estado &middot; /hallazgos &middot; /quien &lt;tecnología&gt; &middot; /ronda &middot; /ayuda<br>El bot responde mientras el panel esté abierto; los avisos del pipeline llegan siempre.</div>
+    </div>
+    <div class="card"><h3>Google Play (descarga automática de apps)</h3>
+      <div id="gpState" class="mono" style="font-size:12px;margin-bottom:10px"></div>
+      <ol class="steps">
+        <li>Usa una <b>cuenta de Google secundaria</b>.</li>
+        <li>Ejecuta <b>setup_google_play.ps1</b> (carpeta de AutoHunter): te pide email y un token de un solo uso y crea las credenciales dentro de WSL.</li>
+        <li>Cada ronda descarga de Google Play las apps Android en scope (máx. 1 vez/semana por app) y las analiza.</li>
+      </ol>
+      <div class="hint">Solo fuente oficial; nunca mirrors de terceros. Las credenciales no pasan por el panel ni por Claude.</div>
+    </div>
+    <div class="card"><h3>DocuSeal (firma de autorizaciones)</h3>
+      <div id="dsState" class="mono" style="font-size:12px;margin-bottom:10px"></div>
+      <div class="field"><label>URL local de DocuSeal</label><input id="dsUrl" placeholder="http://127.0.0.1:3000"></div>
+      <div class="field"><label>API key (DocuSeal → Settings → API)</label><input id="dsKey" type="password" autocomplete="off"></div>
+      <div class="field"><label>Tu email (firmas como auditor)</label><input id="dsMail" autocomplete="off"></div>
+      <div class="bar"><button class="btn pri" onclick="dsSave()">Guardar</button><button class="btn" onclick="act('docuseal_test')">Probar</button></div>
+      <div class="hint">El panel solo habla con tu DocuSeal local; el enlace que recibe el cliente va por el túnel público de DocuSeal.</div>
+    </div>
+    <div class="card"><h3>MobSF (APKs en scope)</h3>
+      <div id="mobState" class="mono" style="font-size:12px;margin-bottom:10px"></div>
+      <div class="field"><label>URL local</label><input id="mobUrl" placeholder="http://127.0.0.1:8000"></div>
+      <div class="field"><label>API key</label><input id="mobKey" type="password" autocomplete="off" placeholder="la que muestra docker logs de MobSF"></div>
+      <button class="btn pri" onclick="mobSave()">Guardar</button>
+      <div class="hint" style="margin-top:12px">Sin API key el pipeline no descarga APKs (solo lista los paquetes en scope).</div>
+    </div>
+  </div>
+</section>
+
+<!-- PLATAFORMAS -->
+<section id="pl" class="act">
+  <div class="hint" style="margin-bottom:12px">Pulsa una plataforma para entrar en su panel. Al conectar una plataforma con API, la 1ª sincronización es línea base: registra sus programas sin cazar ninguno. Las reglas de cada programa mandan: Claude las lee antes de cualquier prueba activa.</div>
+  <div class="grid3" id="plCards" style="margin-top:0"></div>
+  <div class="card" id="plForm" style="display:none;margin-top:14px"><h3 id="plTitle">Conectar</h3>
+    <div class="cgrid">
+      <div class="field" id="plUserF"><label>Usuario de la plataforma</label><input id="plUser" autocomplete="off"></div>
+      <div class="field"><label>API token</label><input id="plToken" type="password" autocomplete="off" placeholder="se guarda solo en config.yaml"></div>
+    </div>
+    <div class="hint" id="plHelp"></div>
+    <div class="bar" style="margin-top:12px"><button class="btn pri" onclick="plSave()">Guardar</button><button class="btn" onclick="$('#plForm').style.display='none'">Cancelar</button></div>
+  </div>
+</section>
+
+<!-- FICHA (programa o empresa) -->
+<section id="det">
+  <div class="detbar"><button class="btn sm" onclick="closeDetail()">&larr; Volver</button><span class="hint" id="detCrumb"></span></div>
+  <div id="detBody"></div>
+</section>
+
+<!-- CLIENTES -->
+<section id="cli">
+  <div class="bar"><button class="btn pri" onclick="cliNew()">+ Añadir empresa</button><span class="hint">Empresas que auditas fuera de las plataformas. Sin autorización firmada y vigente: solo recon pasivo (cero tráfico a sus servidores).</span></div>
+  <div class="card tbl"><table><thead><tr><th>Empresa</th><th>Scope</th><th>Autorización</th><th>Pruebas</th><th>Estado</th><th></th></tr></thead><tbody id="cliBody"></tbody></table></div>
+  <div class="card" id="cliForm" style="display:none;margin-top:14px"><h3 id="cliTitle">Añadir empresa</h3>
+    <div class="cgrid">
+      <div class="field"><label>Nombre de la empresa</label><input id="cName" placeholder="Taller Ruiz SL"></div>
+      <div class="field"><label>Quién autoriza (nombre y cargo)</label><input id="cContact" placeholder="Ana Ruiz · gerente"></div>
+      <div class="field"><label>Scope: dominios, *.comodines, IPs, android:paquete</label><textarea id="cScope" placeholder="*.tallerruiz.es&#10;app.tallerruiz.es&#10;android:com.tallerruiz.app"></textarea></div>
+      <div class="field"><label>Fuera de scope</label><textarea id="cOos" placeholder="pagos.tallerruiz.es"></textarea></div>
+      <div class="field"><label>Válida desde</label><input id="cFrom" type="date"></div>
+      <div class="field"><label>Válida hasta</label><input id="cTo" type="date"></div>
+      <div class="field"><label>Pruebas permitidas</label><select id="cMode"><option value="pasivo">Solo pasivo (0 tráfico)</option><option value="ligero">Pasivo + sondeo ligero (1 GET por host)</option><option value="activo">Pasivo + activo (nuclei, rps limitado)</option></select></div>
+      <div class="field"><label>Límite de peticiones por segundo (1–5)</label><input id="cRps" type="number" min="1" max="5" value="2"></div>
+      <div class="field"><label>Autorización firmada (PDF, máx. 10 MB)</label><input id="cDoc" type="file" accept="application/pdf"><span class="hint" id="cDocHint"></span></div>
+      <div class="field"><label>User-Agent (opcional)</label><input id="cUa" placeholder="pentest-ua"></div>
+    </div>
+    <div class="field"><label>Notas (ventanas de prueba, cuentas de test, contacto técnico…)</label><textarea id="cNotes"></textarea></div>
+    <div class="note">El sondeo y el escaneo activo solo se habilitan con el PDF subido, dentro de las fechas y si lo marcas arriba. Al vencer, se para solo.</div>
+    <div class="bar"><button class="btn pri" onclick="cliSave()">Guardar</button><button class="btn" onclick="$('#cliForm').style.display='none'">Cancelar</button></div>
+  </div>
+</section>
+
+<!-- LOG -->
+<section id="lg">
+  <div class="bar"><span class="chip on" id="follow">auto-scroll</span><span class="hint">data/hunter.log · últimas 400 líneas · refresco 3 s</span></div>
+  <div class="log" id="log"></div>
+</section>
+
+<footer><span>127.0.0.1 · acciones con token de sesión · nunca envía informes a YWH</span><span id="upd"></span></footer>
+</div>
+
+<div id="toast"></div>
+<aside class="drawer" id="drawer"><button class="x" onclick="closeDrawer()">×</button><div id="dBody"></div></aside>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SEV=['critical','high','medium','low','info'];
+const SCOPED=['/api/overview','/api/programs','/api/findings','/api/inventory','/api/events'];
+const api=p=>{if(typeof state!=='undefined'&&state.scope&&SCOPED.some(x=>p.startsWith(x)))p+=(p.includes('?')?'&':'?')+'pf='+state.scope;
+  return fetch(p).then(r=>r.json())};
+const AH_TOKEN='__AH_TOKEN__';
+function toast(m,err){const t=$('#toast');t.textContent=m;t.className='show'+(err?' err':'');clearTimeout(t._h);t._h=setTimeout(()=>t.className='',4200)}
+async function act(action,extra={}){
+  try{const r=await fetch('/api/action',{method:'POST',headers:{'Content-Type':'application/json','X-AH-Token':AH_TOKEN},body:JSON.stringify({action,...extra})});
+    const j=await r.json();if(!r.ok||j.ok===false)throw new Error(j.error||r.status);
+    toast(typeof j.result==='string'?j.result:'Hecho');setTimeout(refresh,800);return j.result||true}
+  catch(e){toast('⚠ '+e.message,1);return null}}
+let PAUSED=false;
+function togglePause(){
+  if(!PAUSED){if(confirm('¿Pausar la ronda automática? Se detiene la que esté en marcha y no volverá a arrancar sola cada 2 h. Lo que lances tú a mano (una empresa, una plataforma) seguirá funcionando.'))act('pause_all').then(loadSettings)}
+  else act('resume_all').then(loadSettings)}
+let RUNNING=[];
+function runScope(){return state.scope?'pf:'+state.scope:'auto'}
+function runLabel(a){return a==='auto'?'todas las plataformas (sin tus empresas)':a.startsWith('pf:')?(PF_LABEL[a.slice(3)]||a.slice(3)):a}
+function doRun(a){a=a||runScope();
+  if(confirm('¿Lanzar ahora una ronda de '+runLabel(a)+'? Solo toca esos programas y respeta la política de cada uno.'))act('run',{ambito:a}).then(loadSettings)}
+function paintRun(){const a=runScope(),on=RUNNING.includes(a);
+  $('#runBtn').disabled=on;$('#runBtn').innerHTML=on?'&#9679; Ronda en marcha':'&#9654; Lanzar ronda · '+esc(state.scope?(PF_LABEL[state.scope]||state.scope):'plataformas');
+  $('#runBtn').title=RUNNING.length?'En marcha: '+RUNNING.map(runLabel).join(', '):''}
+function slugAct(a,slug){return act(a,{slug}).then(()=>{if(state.tab==='det')openProgram(slug);loadPrograms()})}
+function enrollP(slug){if(confirm('¿Inscribir '+slug+'? Claude leerá sus reglas antes de cualquier prueba activa.'))slugAct('enroll',slug)}
+async function tgSave(){const token=$('#tgToken').value.trim();if(!token)return toast('Pega el token del bot',1);
+  const r=await act('telegram_save',{token,chat_id:$('#tgChat').value.trim()});if(r){$('#tgToken').value='';loadSettings()}}
+async function mobSave(){const r=await act('mobsf_save',{url:$('#mobUrl').value.trim(),api_key:$('#mobKey').value.trim()});if(r){$('#mobKey').value='';loadSettings()}}
+async function loadSettings(){try{const s=await api('/api/settings'),t=s.telegram;
+  $('#tgState').innerHTML=`<span class="ok-dot ${t.configured?'on':''}"></span>${t.configured?`conectado · chat ${esc(t.chat_id)} · token ${esc(t.token_hint)} · bot ${t.bot_running?'escuchando':'parado'}`:'sin configurar: los avisos van solo al log'}`;
+  $('#gpState').innerHTML=`<span class="ok-dot ${s.google_play===true?'on':''}"></span>${s.google_play===true?'configurado: descarga automática activa':'sin configurar: ejecuta setup_google_play.ps1'}`;
+  $('#mobState').innerHTML=`<span class="ok-dot ${s.mobsf.configured?'on':''}"></span>${s.mobsf.configured?'configurado · '+esc(s.mobsf.url):'sin API key'}`;
+  if(!$('#mobUrl').value)$('#mobUrl').value=s.mobsf.url||'';
+  const ds=s.docuseal||{};$('#dsState').innerHTML=`<span class="ok-dot ${ds.configured?'on':''}"></span>${ds.configured?'configurado · '+esc(ds.url)+' · key '+esc(ds.key_hint):'sin configurar'}`;
+  if(!$('#dsUrl').value)$('#dsUrl').value=ds.url||'http://127.0.0.1:3000';if(!$('#dsMail').value)$('#dsMail').value=ds.auditor_email||'';
+  $('#cSt').textContent=t.configured?'':'!';
+  PAUSED=!!s.paused;
+  $('#pauseBtn').innerHTML=PAUSED?'&#9654; Reanudar ronda automática':'&#10074;&#10074; Pausar ronda automática';
+  $('#pauseBtn').className='btn '+(PAUSED?'pri':'warn');
+  $('#pausedBanner').style.display=PAUSED?'block':'none';
+  $('#runBtn').style.display=PAUSED?'none':'';
+  RUNNING=s.running||[];paintRun()}catch(e){}}
+const ago=s=>{if(!s)return'—';const d=(Date.now()-new Date(s))/1000;if(d<0)return'en '+dur(-d);return'hace '+dur(d)};
+const dur=d=>d<60?Math.round(d)+'s':d<3600?Math.round(d/60)+'m':d<86400?(d/3600).toFixed(1)+'h':Math.round(d/86400)+'d';
+let state={tab:'pl',scope:null,pf:'enrolled',sev:'',programs:[],follow:true};
+
+const STAGES=[
+ ['01','Watch','API YWH',['hunter']],['02','Subdominios','subfinder',['subfinder']],['03','DNS','dnsx',['dnsx']],
+ ['04','Fingerprint','httpx -td',['httpx','katana']],['05','Móvil / repos','apkeep · osv · gitleaks',['apkeep','osv-scanner','gitleaks']],
+ ['06','Activo','nuclei (si reglas)',['nuclei']],['07','N-day','KEV + templates',[]],['08','Claude','reglas · triaje',[]]];
+
+const MANUAL_PF=['secur0'];
+const PF_LABEL={ywh:'YesWeHack',secur0:'Secur0',hackerone:'HackerOne',intigriti:'Intigriti',bugcrowd:'Bugcrowd',cliente:'Mis empresas'};
+function showSection(t){$$('section').forEach(s=>s.classList.toggle('act',s.id===t));
+  $$('#tabs button').forEach(b=>b.classList.toggle('act',b.dataset.t===t));state.tab=t;refresh()}
+function topView(v){$$('#top button').forEach(b=>b.classList.toggle('act',b.dataset.v===v));
+  if(v==='emp')return enterScope('cliente');
+  state.scope=null;$('#tabs').style.display='none';$('#wsBar').style.display='none';closeDrawer&&closeDrawer();
+  showSection(v==='st'?'st':'pl');paintRun()}
+function enterScope(pf){state.scope=pf;state.programs=[];
+  $$('#top button').forEach(b=>b.classList.toggle('act',b.dataset.v===(pf==='cliente'?'emp':'home')));
+  $('#tabs').style.display='';$('#wsBar').style.display=pf==='cliente'?'none':'flex';$('#wsName').textContent=PF_LABEL[pf]||pf;
+  $('#wsHint').textContent=MANUAL_PF.includes(pf)?'programas dados de alta a mano':'';
+  $('#tabCli').style.display=pf==='cliente'?'':'none';$('#prAddBtn').style.display=MANUAL_PF.includes(pf)?'':'none';
+  $('#mpForm').style.display='none';showSection(pf==='cliente'?'cli':'ov');paintRun();loadPrograms();loadInventory()}
+$$('#tabs button').forEach(b=>b.onclick=()=>showSection(b.dataset.t));
+$$('#top button').forEach(b=>b.onclick=()=>topView(b.dataset.v));
+function mpNew(p){p=p||{};$('#mpName').value=p.title||'';$('#mpName').disabled=!!p.slug;$('#mpUrl').value=p.url||'';
+  $('#mpScope').value=(p.scopes||[]).map(x=>(x.scope_type==='mobile-application-android'?'android:':'')+x.scope).join('\n');
+  $('#mpOos').value=(p.out_of_scope||[]).join('\n');$('#mpUa').value=p.user_agent||'';$('#mpHdr').value=p.request_header||'';
+  $('#mpRules').value=p.rules||'';$('#mpTitle').textContent=p.slug?'Editar '+p.title:'Añadir programa a '+PF_LABEL[state.scope];
+  $('#mpForm').style.display='block';$('#mpName').focus()}
+async function mpSave(){const b={platform:state.scope,name:$('#mpName').value.trim(),url:$('#mpUrl').value.trim(),scope:$('#mpScope').value,
+  oos:$('#mpOos').value,user_agent:$('#mpUa').value.trim(),header:$('#mpHdr').value.trim(),rules:$('#mpRules').value};
+  if(!b.name||!b.scope.trim()||b.rules.trim().length<20)return toast('Faltan nombre, scope o las reglas',1);
+  if(await act('manual_program_save',b)){$('#mpForm').style.display='none';loadPrograms()}}
+
+function renderPipe(o){
+  const tools=(o.running&&o.running.tools)||[], running=new Set(tools.map(t=>t.tool));
+  const hunter=(o.running&&o.running.hunter)||[];
+  $('#pipe').innerHTML=STAGES.map(([n,t,d,ts])=>{
+    let on=ts.some(x=>running.has(x))||(n==='01'&&hunter.length&&!tools.length);
+    let tt=tools.find(x=>ts.includes(x.tool));
+    if(n==='08'&&o.queue.length)d=o.queue.length+' en cola';
+    if(n==='07'&&o.last_nday)d='último '+o.last_nday;
+    if(tt)d=(tt.program||'')+' · '+dur(tt.secs);
+    return `<div class="stage ${on?'on':''}"><div class="n">${n}</div><div class="t">${t}</div><div class="d">${esc(d)}</div></div>`}).join('');
+  const busy=tools.length||hunter.length;
+  $('#pulse').className='pulse'+(busy?' run':'');$('#pulse span').textContent=busy?'RUNNING':'IDLE';
+}
+
+function renderOverview(o){
+  const f=o.findings,tot=SEV.reduce((a,s)=>a+(f[s]||0),0);
+  const k=[['Programas vistos',o.programs_seen,'en '+(PF_LABEL[state.scope]||'todas las plataformas')],['Inscritos',o.enrolled,o.active_ok+' con activo permitido',1],
+    ['Prohíben escáner',o.forbidden,'solo pasivo + manual'],['Hosts vivos',o.hosts,o.assets+' URLs'],
+    ['Hallazgos',tot,(f.critical||0)+' crit · '+(f.high||0)+' high',1],['Cola Claude',o.queue.length,o.untriaged+' sin triar']];
+  $('#kpis').innerHTML=k.map(([l,v,s,h])=>`<div class="kpi ${h?'hl':''}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${esc(s)}</div></div>`).join('');
+  const col=s=>`var(--${s==='critical'?'crit':s==='medium'?'med':s})`;
+  $('#sevBlock').innerHTML=`<div class="sevbar">${SEV.map(s=>`<div style="width:${tot?100*(f[s]||0)/tot:0}%;background:${col(s)}"></div>`).join('')}</div>`+
+    SEV.map(s=>`<div class="sevrow"><span class="sev ${s}">${s}</span><div class="track"><div style="width:${tot?100*(f[s]||0)/tot:0}%;background:${col(s)}"></div></div><span style="text-align:right">${f[s]||0}</span></div>`).join('');
+  const sc=o.sched||{},r=o.running||{};
+  const tl=(r.tools||[]).map(t=>`<div><span class="tn">${t.tool}</span><span>${esc(t.program||'')}</span><span>${dur(t.secs)}</span></div>`).join('');
+  $('#nowBlock').innerHTML=`<div class="kv"><span>Tarea Windows</span><span>${esc(sc.state||'—')} · resultado ${sc.result??'—'}</span>
+    <span>Última ronda</span><span>${sc.last?ago(sc.last):'—'}</span><span>Próxima ronda</span><span>${sc.next?ago(sc.next):'—'}</span>
+    <span>KEV vistos</span><span>${o.kev_seen}</span><span>hunter.py</span><span>${(r.hunter||[]).length?'ejecutándose':'parado'}</span></div>
+    <div class="runlist">${tl||'<div class="empty" style="border:0;width:100%;justify-content:center">ninguna herramienta corriendo</div>'}</div>`;
+  const tlx=[...o.timeline].reverse(),mx=Math.max(1,...tlx.map(x=>x.n));
+  $('#spark').innerHTML=tlx.length?tlx.map(x=>`<div style="height:${100*x.n/mx}%" data-t="${x.d}: ${x.n}"></div>`).join(''):'<div class="empty" style="background:none;width:100%">sin datos aún</div>';
+  $('#sparkHint').textContent=tlx.length?`${tlx[0].d} → ${tlx[tlx.length-1].d}`:'';
+  $('#srcBlock').innerHTML=o.by_source.length?o.by_source.map(s=>`<div class="sevrow" style="grid-template-columns:110px 1fr 40px"><span>${esc(s.source)}</span><div class="track"><div style="width:${100*s.n/o.by_source[0].n}%;background:var(--acc2)"></div></div><span style="text-align:right">${s.n}</span></div>`).join(''):'<div class="empty">sin hallazgos todavía</div>';
+  $('#lastWatch').textContent=o.last_watch?ago(o.last_watch):'—';
+  $('#nextRun').textContent=sc.next?ago(sc.next):'—';
+  $('#lastNday').textContent=o.last_nday||'—';
+  $('#cFi').textContent=tot;$('#cCl').textContent=o.queue.length||'';
+}
+
+async function loadRecent(){
+  const f=await api('/api/findings');
+  $('#recentBlock').innerHTML=f.length?f.slice(0,7).map(x=>`<div style="padding:6px 0;border-bottom:1px solid var(--line);font:12px var(--mono)"><span class="sev ${x.severity}">${x.severity}</span> <span style="color:var(--mut)">${esc(x.slug.slice(0,22))}</span><br>${esc(x.rule)}</div>`).join(''):'<div class="empty">sin hallazgos todavía</div>';
+}
+
+function polBadge(p){const a=(p&&p.automation)||'none';return `<span class="pol ${a}">${a}</span>${p&&p.paused?' <span class="pol paused">pausado</span>':''} <span class="src">${esc((p&&p.source)||'')}</span>`}
+function activeOk(p){if(p&&p._active_ok!==undefined)return p._active_ok;return p&&p.source==='claude'&&['allowed','limited'].includes(p.automation)&&!p.vpn_required&&!p.paused}
+let PL_CUR=null;
+const PL_HELP={hackerone:'HackerOne → Settings → API Token → "Create API token". Usuario = tu username de H1. Hacker API (solo lectura de programas y scope).',
+  intigriti:'Intigriti → Settings → API Tokens (Researcher API). Usuario opcional: tu handle, para cabeceras que pidan las reglas.'};
+async function loadPlatforms(){try{const L=(await api('/api/platforms')).filter(p=>p.name!=='cliente');
+  $('#plCards').innerHTML=L.map(p=>{const cls=['activa','manual'].includes(p.status)?'ok':p.status==='falta token'||p.status==='pausada'?'no':'off';
+    const api_=p.name==='hackerone'||p.name==='intigriti', dis=p.name==='bugcrowd';
+    const btns=api_?`<div class="bar" style="margin:12px 0 0"><button class="btn sm" onclick="event.stopPropagation();plOpen('${p.name}','${esc(p.label)}','${esc(p.user)}')">${p.token_hint?'Cambiar token':'Conectar'}</button>${p.token_hint?`<button class="btn sm" onclick="event.stopPropagation();act('platform_test',{platform:'${p.name}'})">Probar</button><button class="btn sm" onclick="event.stopPropagation();act('platform_save',{platform:'${p.name}',enabled:${p.status!=='activa'}}).then(loadPlatforms)">${p.status==='activa'?'Pausar':'Activar'}</button>`:''}</div>`:'';
+    const sub=dis?'Sin API pública para investigadores: no se sincroniza.':p.name==='secur0'?'Sin API pública: programas a mano.':p.last_sync?'sincronizado '+ago(p.last_sync):p.name==='ywh'?'API pública, sin token':'aún sin sincronizar';
+    return `<div class="card pcard${dis?' dis':''}" ${dis?'':`onclick="enterScope('${p.name}')"`}><h3>${esc(p.label)} <span class="cst ${cls}" style="margin-left:auto">${esc(p.status)}</span></h3>
+      <div class="pk"><div><b>${p.enrolled}</b>inscritos</div><div><b>${p.open_findings}</b>hallazgos abiertos</div><div><b>${p.unseen}</b>novedades</div><div><b>${p.hosts}</b>hosts</div></div>
+      <div class="hint" style="margin-top:10px">${p.programs} programas vistos · ${sub}</div>
+      ${p.error?`<div class="note" style="color:var(--crit);border-color:var(--crit)">${esc(p.error)}</div>`:''}${btns}</div>`}).join('')}catch(e){}}
+function plOpen(name,label,user){PL_CUR=name;$('#plTitle').textContent='Conectar '+label;$('#plUser').value=user||'';$('#plToken').value='';
+  $('#plHelp').textContent=PL_HELP[name]||'';$('#plForm').style.display='block';$('#plToken').focus()}
+async function plSave(){const token=$('#plToken').value.trim();
+  if(PL_CUR==='hackerone'&&!$('#plUser').value.trim())return toast('HackerOne necesita tu usuario',1);
+  const r=await act('platform_save',{platform:PL_CUR,username:$('#plUser').value.trim(),token,enabled:true});
+  if(r){$('#plToken').value='';$('#plForm').style.display='none';loadPlatforms()}}
+const PL_TAG={hackerone:'H1',intigriti:'INT',cliente:'CLIENTE'};
+let CLIENTS=[];
+const MODE_TXT={pasivo:'solo pasivo',ligero:'pasivo + ligero',activo:'pasivo + activo'};
+async function loadClients(){try{CLIENTS=await api('/api/clients');
+  $('#cCli').textContent=CLIENTS.length||'';
+  $('#cliBody').innerHTML=CLIENTS.length?CLIENTS.map((c,i)=>{const cls=c.status==='en curso'?'ok':c.status==='vencida'?'off':'no';
+    const sg=c.signing||{};
+    const doc=c.doc?`<a href="/api/client-doc/${esc(c.slug)}?t=${AH_TOKEN}" target="_blank" onclick="event.stopPropagation()">PDF firmado</a>${c.doc.source==='docuseal'?' · DocuSeal':''}`
+      :sg.status&&sg.status!=='rechazado'?`<span style="color:var(--med)">firma ${esc(sg.status)} · ${esc(sg.email)}</span>`
+      :`<span style="color:var(--crit)">${sg.status==='rechazado'?'firma rechazada':'sin documento'}</span>`;
+    return `<tr onclick="openProgram('${esc(c.slug)}')" style="cursor:pointer"><td><b>${esc(c.name)}</b><div class="src">${esc(c.contact)}</div></td>
+     <td class="m">${esc(c.scope.slice(0,3).join(', '))}${c.scope.length>3?' +'+(c.scope.length-3):''}</td>
+     <td class="m">${doc} · ${esc(c.valid_from)} → ${esc(c.valid_to)}</td>
+     <td class="m">${esc(MODE_TXT[c.mode]||c.mode)} · ${c.max_rps} rps<div class="src">ahora: ${c.active_ok?'activo':c.probe_ok?'ligero':'pasivo'}${c.paused?' · en pausa':''}</div></td>
+     <td><span class="cst ${cls}">${esc(c.status)}</span></td>
+     <td style="white-space:nowrap">${c.paused?'':`<button class="btn sm pri" onclick="event.stopPropagation();doRun('${esc(c.slug)}')" ${RUNNING.includes(c.slug)?'disabled':''}>${RUNNING.includes(c.slug)?'Escaneando…':'Escanear'}</button>`}
+       <button class="btn sm" onclick="event.stopPropagation();cliEdit(${i})">Editar</button>
+       <a class="btn sm" href="/api/client-letter/${esc(c.slug)}?t=${AH_TOKEN}" target="_blank" onclick="event.stopPropagation()">Carta</a>
+       ${c.doc?'':`<a class="btn sm" href="/api/client-letter/${esc(c.slug)}?t=${AH_TOKEN}&tags=1" onclick="event.stopPropagation()" title="Súbela en DocuSeal como plantilla nueva antes de enviar a firmar">Carta DocuSeal</a>`}
+       ${c.doc?'':sg.status==='enviado'||sg.status==='abierto'?`<button class="btn sm" onclick="event.stopPropagation();act('sign_check',{slug:'${esc(c.slug)}'}).then(loadClients)">Comprobar firma</button>`
+         :`<button class="btn sm pri" onclick="event.stopPropagation();cliSign(${i})">Enviar a firmar</button>`}</td></tr>`}).join('')
+   :'<tr><td colspan="6"><div class="empty">Añade la primera empresa con el botón de arriba.</div></td></tr>'}catch(e){}}
+function cliFill(c){c=c||{};$('#cName').value=c.name||'';$('#cName').disabled=!!c.slug;$('#cContact').value=c.contact||'';
+  $('#cScope').value=(c.scope||[]).join('\n');$('#cOos').value=(c.out_of_scope||[]).join('\n');
+  $('#cFrom').value=c.valid_from||new Date().toISOString().slice(0,10);$('#cTo').value=c.valid_to||'';
+  $('#cMode').value=c.mode||'pasivo';$('#cRps').value=c.max_rps||2;$('#cUa').value=c.user_agent||'';$('#cNotes').value=c.notes||'';
+  $('#cDoc').value='';$('#cDocHint').textContent=c.doc?'Ya hay un PDF ('+c.doc.name+'); sube otro solo para sustituirlo.':'';
+  $('#cliTitle').textContent=c.slug?'Editar '+c.name:'Añadir empresa';$('#cliForm').style.display='block';$('#cName').focus()}
+function cliNew(){cliFill(null)}
+async function cliSign(i){const c=CLIENTS[i];
+  if(!confirm('¿Has subido ya la «Carta DocuSeal» de '+c.name+' en DocuSeal y colocado los campos? (firmantes «Propietario» y «Auditor»; firma + casilla de aceptación del Propietario; firma del Auditor)'))return;
+  const email=prompt('Email de '+c.contact.split('·')[0].trim()+' para enviarle la autorización a firmar (DocuSeal):',(c.signing||{}).email||'');
+  if(!email)return;
+  if(!confirm('Se enviará un email a '+email+' con el enlace para firmar la autorización de '+c.name+'. ¿Enviar?'))return;
+  if(await act('sign_send',{slug:c.slug,email:email.trim()}))loadClients()}
+async function dsSave(){const r=await act('docuseal_save',{url:$('#dsUrl').value.trim(),api_key:$('#dsKey').value.trim(),auditor_email:$('#dsMail').value.trim()});
+  if(r){$('#dsKey').value='';loadSettings()}}
+function cliEdit(i){cliFill(CLIENTS[i])}
+async function cliSave(){
+  const b={name:$('#cName').value.trim(),contact:$('#cContact').value.trim(),scope:$('#cScope').value,oos:$('#cOos').value,
+    valid_from:$('#cFrom').value,valid_to:$('#cTo').value,mode:$('#cMode').value,max_rps:$('#cRps').value,user_agent:$('#cUa').value.trim(),notes:$('#cNotes').value};
+  if(!b.name||!b.contact||!b.scope.trim()||!b.valid_to)return toast('Faltan nombre, quién autoriza, scope o fechas',1);
+  const f=$('#cDoc').files[0];
+  if(f){if(f.size>10*1024*1024)return toast('El PDF pasa de 10 MB',1);
+    b.doc_b64=await new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=ko;r.readAsDataURL(f)});b.doc_name=f.name}
+  if(b.mode!=='pasivo'&&!f&&!(CLIENTS.find(c=>c.name===b.name)||{}).doc&&!confirm('Sin PDF de autorización la empresa se quedará en pasivo aunque marques más pruebas. ¿Guardar igualmente?'))return;
+  if(await act('client_save',b)){$('#cliForm').style.display='none';loadClients()}}
+
+async function loadPrograms(){
+  state.programs=await api('/api/programs');
+  $('#cPr').textContent=state.programs.filter(p=>p.enrolled).length+'/'+state.programs.length;
+  renderPrograms();
+}
+function renderPrograms(){
+  const q=$('#prSearch').value.toLowerCase();
+  const list=state.programs.filter(p=>(state.pf==='all'||p.enrolled)&&(p.title+p.slug).toLowerCase().includes(q));
+  $('#prBody').innerHTML=list.length?list.map(p=>{
+    const fs=SEV.filter(s=>p.findings[s]).map(s=>`<span class="sev ${s}">${p.findings[s]}</span>`).join(' ');
+    return `<tr class="click" onclick="openProgram('${esc(p.slug)}')"><td><b>${esc(p.title)}</b>${PL_TAG[p.platform]?` <span class="cst no" style="font-size:9px">${PL_TAG[p.platform]}</span>`:''}<div class="src">${esc(p.slug)}</div></td>
+     <td>${p.enrolled?polBadge(p.policy):`<button class="btn sm" onclick="event.stopPropagation();enrollP('${esc(p.slug)}')">+ Inscribir</button>`}</td><td class="m">${p.enrolled?(activeOk(p.policy)?'<span style="color:var(--acc)">SÍ</span>':'no'):'—'}</td>
+     <td class="m">${p.bounty_max!=null?p.bounty_max:'—'}</td><td class="m">${p.hosts||'—'}</td><td class="m">${p.urls||'—'}</td><td>${fs||'<span class="src">—</span>'}</td>
+     <td class="m">${p.last_recon?ago(p.last_recon):'—'}</td></tr>`}).join(''):`<tr><td colspan="8" class="empty">${state.pf==='enrolled'?'ningún programa inscrito todavía — pulsa "Todos"':'sin resultados'}</td></tr>`;
+}
+$('#prSearch').oninput=renderPrograms;
+$$('[data-pf]').forEach(c=>c.onclick=()=>{$$('[data-pf]').forEach(x=>x.classList.remove('on'));c.classList.add('on');state.pf=c.dataset.pf;renderPrograms()});
+
+const FST=['nuevo','triado','verificado','reportado','aceptado','duplicado','informativo','descartado','inestable','silenciado'];
+// nuevo vs recurrente (ya salió en un escaneo anterior del programa) y resultado de la re-verificación automática
+const recTag=x=>(x.seen_count>1?`<span class="tag" title="ya salió en ${x.seen_count} escaneos">recurrente ×${x.seen_count}</span>`:'<span class="tag" style="color:var(--acc)">nuevo</span>')
+  +(x.reverified==='si'?' <span class="tag" style="color:var(--acc)">✓ re-verificado</span>':x.reverified==='no'?' <span class="tag" style="color:var(--med)">no se reproduce</span>':'');
+async function loadNoise(){
+  const n=await api('/api/noise');
+  $('#noiseBody').innerHTML=n.length?n.slice(0,40).map(r=>`<tr><td class="m"><span class="src">${esc(r.source)}</span><br>${esc(r.rule)}${r.silenced?`<br><span style="color:var(--med);font-size:10px" title="${esc(r.silenced_note)}">silenciada (${esc(r.silenced_by||'')})</span>`:''}</td>
+    <td class="m">${r.total}</td><td class="m">${r.programs}</td><td class="m">${r.pendientes}</td><td class="m">${r.descartados}</td><td class="m">${r.inestables}</td><td class="m">${r.verificados}</td><td class="m">${r.recurrentes}</td>
+    <td class="m">${r.ruido_pct==null?'—':r.ruido_pct+'%'}</td><td><button class="btn sm" data-src="${esc(r.source)}" data-rule="${esc(r.rule)}" data-sil="${r.silenced?0:1}">${r.silenced?'Reactivar':'Silenciar'}</button></td></tr>`).join(''):'<tr><td colspan="10" class="empty">sin hallazgos todavía</td></tr>';
+  $$('#noiseBody button').forEach(b=>b.onclick=()=>act('noise_rule',{source:b.dataset.src,rule:b.dataset.rule,silence:b.dataset.sil==='1'}).then(loadFindings));
+}
+state.fst=state.fst||'abiertos';state.fgroup=false;
+$('#fiGroup').onclick=e=>{state.fgroup=!state.fgroup;e.target.classList.toggle('on',state.fgroup);loadFindings()};
+const scCol=s=>s>=60?'var(--crit)':s>=40?'var(--high)':s>=25?'var(--med)':'var(--dim)';
+function stSel(f){return `<select onclick="event.stopPropagation()" onchange="act('finding_status',{ids:[${f.id}],status:this.value}).then(loadFindings)" style="background:var(--bg2);color:var(--tx);border:1px solid var(--line2);font:11px var(--mono);padding:3px">${FST.map(s=>`<option ${s===(f.status||'nuevo')?'selected':''}>${s}</option>`).join('')}</select>`}
+async function loadFindings(){
+  $('#fiStChips').innerHTML=['abiertos','todos',...FST].map(s=>`<span class="chip ${state.fst===s?'on':''}" data-st="${s}">${s}</span>`).join('');
+  $$('#fiStChips .chip').forEach(c=>c.onclick=()=>{state.fst=c.dataset.st;loadFindings()});
+  loadNoise().catch(()=>{});
+  return loadFindings2()}
+async function loadFindings2(){
+  $('#fiChips').innerHTML=['',...SEV].map(s=>`<span class="chip ${state.sev===s?'on':''}" data-s="${s}">${s||'todas'}</span>`).join('');
+  $$('#fiChips .chip').forEach(c=>c.onclick=()=>{state.sev=c.dataset.s;loadFindings()});
+  let f=await api('/api/findings?status='+state.fst+(state.sev?'&sev='+state.sev:''));
+  if(state.fgroup){const g={};f.forEach(x=>{const k=x.slug+'|'+x.source+'|'+x.rule;(g[k]=g[k]||{...x,n:0,ids:[]}).n++;g[k].ids.push(x.id)});
+    f=Object.values(g).map(x=>({...x,target:x.n>1?`${x.n} objetivos (${x.target.slice(0,60)}…)`:x.target}))}
+  $('#fiBody').innerHTML=f.length?f.map(x=>`<tr class="click" onclick='showFinding(${JSON.stringify(x).replace(/'/g,"&#39;")})'><td class="m" style="font-weight:700;color:${scCol(x.score)}">${x.score??'—'}</td><td class="m">${x.id}<br>${state.fgroup&&x.n>1?'':recTag(x)}</td><td><span class="sev ${x.severity}">${x.severity}</span></td>
+    <td class="m">${esc(x.slug.slice(0,30))}</td><td class="m"><span class="src">${esc(x.source)}</span><br>${esc(x.rule)}${x.fp_hint?`<br><span style="color:var(--med);font-size:10px">⚠ ${esc(x.fp_hint)}</span>`:''}</td><td class="m" style="max-width:380px;word-break:break-all">${esc(x.target)}</td>
+    <td class="m">${state.fgroup&&x.n>1?`<select onclick="event.stopPropagation()" onchange="act('finding_status',{ids:[${x.ids}],status:this.value}).then(loadFindings)" style="background:var(--bg2);color:var(--tx);border:1px solid var(--line2);font:11px var(--mono);padding:3px"><option>— todos (${x.n}) —</option>${FST.map(s=>`<option>${s}</option>`).join('')}</select>`:stSel(x)}${x.queued?'<br><span class="src">en triaje</span>':''}</td></tr>`).join(''):'<tr><td colspan="7" class="empty">sin hallazgos en este estado</td></tr>';
+}
+function showFinding(x){
+  let d=x.detail;try{d=JSON.stringify(JSON.parse(d),null,2)}catch(e){}
+  $('#dBody').innerHTML=`<span class="sev ${x.severity}">${x.severity}</span><h2>${esc(x.rule)}</h2><div class="src">${esc(x.source)} · ${esc(x.slug)}</div>
+   <div class="kv"><span>Objetivo</span><span style="word-break:break-all">${esc(x.target)}</span><span>Primera vez</span><span>${esc(x.first_seen)}</span><span>Escaneos</span><span>${recTag(x)}${x.seen_count>1&&x.last_seen?' · último '+esc(x.last_seen):''}</span><span>Estado</span><span>${x.queued?'enviado a triaje de Claude':'pendiente'}</span></div>
+   <div class="kv"><span>Score</span><span>${x.score??'—'}</span><span>Estado</span><span>${stSel(x)}</span>${x.fp_hint?`<span>Pista FP</span><span style="color:var(--med)">${esc(x.fp_hint)}</span>`:''}</div>
+   <pre class="box">${esc(d)}</pre><div class="note">Valida a mano antes de reportar. Respeta la política del programa (cabeceras/UA, rate-limit).</div>
+   <div class="bar" style="margin-top:12px"><a class="btn pri" href="/api/report/${x.id}?t=${AH_TOKEN}">&#11015; Borrador de informe (.md)</a>
+   <button class="btn" onclick="const n=prompt('Nota para este hallazgo:',${JSON.stringify(x.notes||'').replace(/"/g,'&quot;')});if(n!==null)act('finding_status',{ids:[${x.id}],status:'${x.status||'nuevo'}',note:n})">✎ Nota</button></div>
+   ${x.notes?`<div class="note" style="border-color:var(--acc2);color:var(--tx)">${esc(x.notes)}</div>`:''}`;
+  $('#drawer').classList.add('open');
+}
+
+function closeDetail(){showSection(state.prevTab&&state.prevTab!=='det'?state.prevTab:(state.scope==='cliente'?'cli':'pr'))}
+function clientBlock(c,slug){
+  if(!c)return '';
+  const H=t=>`<h3 style="font:600 12px var(--mono);color:var(--mut);margin:18px 0 8px;letter-spacing:.12em">${t}</h3>`;
+  const sg=c.signing||{},today=new Date().toISOString().slice(0,10);
+  const vig=!c.doc?'<span style="color:var(--crit)">sin autorización firmada</span>':today<c.valid_from?'aún no vigente':today>c.valid_to?'<span style="color:var(--crit)">vencida</span>':'<span style="color:var(--acc)">en curso</span>';
+  return H('AUTORIZACIÓN')+`<div class="kv"><span>Autoriza</span><span>${esc(c.contact)}</span><span>Vigencia</span><span>${esc(c.valid_from)} → ${esc(c.valid_to)} · ${vig}</span>
+    <span>Pruebas</span><span>${esc(c.mode)} · ${c.max_rps} rps</span>
+    <span>Documento</span><span>${c.doc?`<a href="/api/client-doc/${esc(slug)}?t=${AH_TOKEN}" target="_blank">PDF firmado</a>${c.doc.source==='docuseal'?' · DocuSeal · firmó '+esc(c.doc.signer||'')+' ('+esc((c.doc.signed_at||'').slice(0,16).replace('T',' '))+')':''}`:'—'}</span>
+    ${sg.status?`<span>Firma</span><span>${esc(sg.status)}${sg.email?' · '+esc(sg.email):''}</span>`:''}</div>
+    ${c.notes?`<div class="note">${esc(c.notes)}</div>`:''}
+    <div class="bar" style="margin-top:10px">
+      <button class="btn sm pri" onclick="doRun('${esc(slug)}')">&#9654; Escanear esta empresa</button>
+      <a class="btn sm" href="/api/client-letter/${esc(slug)}?t=${AH_TOKEN}" target="_blank">Carta</a>
+      <button class="btn sm" onclick="topView('emp');setTimeout(()=>{const i=CLIENTS.findIndex(x=>x.slug==='${esc(slug)}');if(i>=0)cliEdit(i)},500)">Editar</button></div>`;
+}
+// escaneos extra (ah/scans): una fila por escaneo con lo que encontró, o por qué la política lo bloquea
+function scanRows(sc){
+  const sum=(n,x)=>{x=x||{};if(n==='cdn')return x.misma_app?`${x.misma_app} host(s) responden sin ${esc((x.candidatos||[])[0]?.cdn||'CDN')} con la misma app: ${esc((x.candidatos||[]).filter(c=>c.verdict==='misma_app').map(c=>c.host).slice(0,3).join(', '))}`:`${x.sin_cdn??0} hosts sin CDN, ninguno con la misma app`;
+    if(n==='apis')return `${(x.specs||[]).length} especificaciones · ${(x.graphql||[]).length} GraphQL · ${x.endpoints??0} endpoints${(x.specs||[]).length?': '+esc(x.specs.slice(0,2).join(', ')):''}`;
+    return Object.entries(x).filter(([k,v])=>v!=null&&!(Array.isArray(v)&&!v.length)).map(([k,v])=>`${esc(k)}: ${esc(Array.isArray(v)?v.length:v)}`).join(' · ');};
+  return Object.entries(sc).map(([n,e])=>{const hot=e.status==='ok'&&((n==='cdn'&&e.summary?.misma_app)||(n==='apis'&&((e.summary?.specs||[]).length||(e.summary?.graphql||[]).length))||n==='auditoria');
+    const flag=e.status==='bloqueado'?'<span class="flag">bloqueado</span>':e.status==='error'?'<span class="flag red">error</span>':`<span class="flag ${hot?'red':'blu'}">${esc(e.level)}</span>`;
+    const txt=e.status==='bloqueado'?esc(e.reason):e.status==='error'?esc(e.reason||''):sum(n,e.summary);
+    return `<div class="row"><span>${flag} <b style="font-weight:600">${esc(e.label||n)}</b> ${txt}</span><span class="src">${e.last_run?ago(e.last_run):'escaneo'}</span></div>`;});
+}
+async function openProgram(slug){
+  if(state.tab!=='det')state.prevTab=state.tab;
+  $('#detCrumb').textContent=(PF_LABEL[state.scope]||'')+(state.scope?' · ':'')+slug;
+  $('#detBody').innerHTML='<div class="empty">cargando…</div>';showSection('det');window.scrollTo(0,0);
+  const p=await api('/api/program/'+slug),pol=p.policy||{},s=p.scope||{};
+  const list=(a,cls='tag')=>(a&&a.length)?a.map(x=>`<span class="${cls}">${esc(x)}</span>`).join(''):'<span class="src">—</span>';
+  state.detSlug=slug;
+  const c=p.client,k=p.kpi||{},today=new Date().toISOString().slice(0,10);
+  const authTxt=c?(!c.doc?'<span style="color:var(--crit)">sin autorización firmada</span>':today>c.valid_to?'<span style="color:var(--crit)">autorización vencida</span>':today<c.valid_from?'aún no vigente':'<span style="color:var(--acc)">autorización firmada</span>'):'';
+  const sub=c?`Autoriza ${esc(c.contact.split('·')[0].trim())} · vigente ${esc(c.valid_from)} → ${esc(c.valid_to)} · ${authTxt}`
+     :`${polBadge(pol)} ${activeOk(pol)?'<span class="pol allowed">activo permitido</span>':'<span class="pol none">solo pasivo</span>'}${p.bounty_max!=null?' · bounty máx. '+esc(p.bounty_max):''}`;
+  const H=t=>`<h3 style="font:600 12px var(--mono);color:var(--mut);margin:18px 0 8px;letter-spacing:.12em">${t}</h3>`;
+  const watch=[...(p.open_findings||[]).map(f=>`<div class="row"><span><span class="sev ${f.severity}">${f.severity}</span> ${esc(f.rule)} ${f.seen_count>1?'<span class="tag">recurrente</span>':'<span class="tag" style="color:var(--acc)">nuevo</span>'} <span class="src">${esc(f.target).slice(0,70)}</span></span><span class="src">${esc(f.source)}${f.fp_hint?' · ⚠ posible FP':''}</span></div>`),
+    ...(p.pending||[]).map(x=>`<div class="row"><span><span class="flag yel">pendiente</span> ${esc(x.replace(/^pendiente:?\s*/i,''))}</span><span class="src">nota</span></div>`),
+    ...((s.android||[]).length&&!(p.mobile&&p.mobile.apks&&p.mobile.apks.length)?[`<div class="row"><span><span class="flag blu">app</span> Analiza ${esc(s.android.join(', '))}: si no está en Google Play, deja el APK en su carpeta</span><span class="src">móvil</span></div>`]:[]),
+    ...((p.surface||[]).filter(h=>h.no_cdn).map(h=>`<div class="row"><span><span class="flag red">sin CDN</span> ${esc(h.host)} responde sin pasar por la CDN del resto</span><span class="src">superficie</span></div>`)),
+    ...scanRows(p.extra_scans||{})];
+  $('#detBody').innerHTML=`<div class="dhead"><div><div class="src">${esc(slug)}</div><h2>${esc(p.title||slug)}</h2><div class="dsub">${sub}</div></div>
+     <div class="bar" style="margin:0">
+       ${c?`<button class="btn sm pri" id="detRun" onclick="doRun('${esc(slug)}')">&#9654; Escanear</button><button class="btn sm warn" id="detStop" style="display:none" onclick="if(confirm('¿Detener el escaneo de ${esc(slug)}?'))act('stop_run',{ambito:'${esc(slug)}'}).then(()=>liveTick(true))">&#9632; Detener</button>`:''}
+       <a class="btn sm" href="/api/export/${esc(slug)}?t=${AH_TOKEN}" onclick="toast('Generando dossier…')">&#11015; Informe / dossier</a>
+       ${c?`<a class="btn sm" href="/api/client-report/${esc(slug)}?t=${AH_TOKEN}" onclick="toast('Generando informe…')">&#128196; Generar informe</a><a class="btn sm" href="/api/client-letter/${esc(slug)}?t=${AH_TOKEN}" target="_blank">Carta</a>`:`<button class="btn sm" onclick="act('hunt',{slug:'${esc(slug)}'}).then(()=>openProgram('${esc(slug)}'))">&#127919; Preparar caza</button>`}
+       ${pol.paused?`<button class="btn sm" onclick="slugAct('resume','${esc(slug)}')">&#9654; Reanudar</button>`:`<button class="btn sm" onclick="slugAct('pause','${esc(slug)}')">&#10074;&#10074; Pausar</button>`}</div></div>
+   <div class="live" id="detLive"></div>
+   <div class="kp4"><div class="kpi"><div class="l">Hosts vivos</div><div class="v">${k.hosts??0}</div></div><div class="kpi"><div class="l">URLs</div><div class="v">${k.urls??0}</div></div>
+     <div class="kpi ${k.findings_open?'hl':''}"><div class="l">Hallazgos abiertos</div><div class="v">${k.findings_open??0}</div></div><div class="kpi"><div class="l">Último escaneo</div><div class="v" style="font-size:18px;margin-top:14px">${k.last_scan?ago(k.last_scan):'nunca'}</div></div></div>
+   <div class="grid2" style="margin-top:0">
+     <div class="card wl"><h3>Lo que hay que mirar</h3>${watch.length?watch.join(''):'<div class="empty">nada pendiente: cuando el escaneo encuentre algo aparecerá aquí</div>'}</div>
+     <div class="card wl"><h3>Superficie (${(p.surface||[]).length} hosts)</h3>${(p.surface||[]).length?(p.surface||[]).slice(0,14).map(h=>`<div class="row"><span>${h.no_cdn?'<span class="flag red">sin CDN</span> ':''}<b style="font-weight:600">${esc(h.host)}</b><div class="src">${esc(h.title||'').slice(0,60)}</div></span><span class="src" style="text-align:right">${h.status.join(', ')} · ${esc(h.tech.slice(0,3).join(', '))}</span></div>`).join(''):'<div class="empty">sin hosts vivos todavía</div>'}</div></div>
+   ${scansBlock(p.scans)}${egressLine(p.egress)}
+   <details class="tech"><summary>&#9656; DETALLE TÉCNICO · política, scope completo, apps, recon pasivo, todos los activos</summary>
+   ${c?clientBlock(c,slug):''}
+   <div class="kv"><span>Rate-limit</span><span>${pol.max_rps??'—'} req/s</span><span>Cabeceras</span><span>${esc(JSON.stringify(pol.headers||{}))}</span><span>User-Agent</span><span>${esc(pol.user_agent||'—')}</span>
+   <span>Tests prohibidos</span><span>${esc((pol.forbidden_tests||[]).join(', ')||'—')}</span><span>Embargo CVE</span><span>${pol.nday_embargo_days?pol.nday_embargo_days+' días':'—'}</span><span>VPN</span><span>${pol.vpn_required?'sí':'no'}</span></div>
+   ${pol.notes&&!c?`<div class="note">${esc(pol.notes)}</div>`:''}
+   ${H('SCOPE')}<div class="kv"><span>Wildcards</span><span>${list(s.roots)}</span><span>Hosts</span><span>${list(s.exact)}</span><span>Fuera (OOS)</span><span>${list(s.oos)}</span>
+   <span>Android</span><span>${list(s.android)}</span><span>iOS</span><span>${list(s.ios)}</span><span>Repos</span><span>${list(s.repos)}</span><span>Revisión manual</span><span>${list(s.manual)}</span></div>
+   ${huntBlock(p.hunt)}${mobileBlock(p.mobile, s)}${passiveBlock(p.passive)}
+   ${H('TODOS LOS HALLAZGOS ('+p.findings.length+')')}${p.findings.length?`<table>${p.findings.map(x=>`<tr><td><span class="sev ${x.severity}">${x.severity}</span></td><td class="m">${esc(x.rule)}</td><td class="m" style="word-break:break-all">${esc(x.target)}</td></tr>`).join('')}</table>`:'<div class="empty">ninguno</div>'}
+   ${H('TODOS LOS ACTIVOS ('+p.assets.length+')')}${p.assets.length?`<table>${p.assets.map(a=>`<tr><td class="m"><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.url)}</a><div class="src">${esc(a.title||'')}</div></td><td class="m">${a.status}</td><td>${techTags(a.tech)}</td></tr>`).join('')}</table>`:'<div class="empty">sin recon todavía</div>'}
+   </details>`;
+  renderLive(p.progress);
+}
+const SCAN_ST={running:'en marcha',terminado:'terminado',detenido:'detenido',interrumpido:'interrumpido',error:'error'};
+function durS(s){if(s==null)return '—';const h=Math.floor(s/3600),m=Math.round(s%3600/60);return h?`${h} h ${m} min`:m?`${m} min`:`${s} s`}
+function scansBlock(L){if(!L||!L.length)return '';
+  return `<div class="card wl" style="margin-top:14px"><h3>Escaneos anteriores</h3>${L.map(x=>`<div class="row"><span><b style="font-weight:600">${esc((x.started||'').replace('T',' ').slice(0,16))}</b> <span class="src">${esc(x.ambito==='auto'?'ronda automática':x.ambito||'')}</span></span><span class="src" style="text-align:right">${durS(x.duration_s)} · ${esc(SCAN_ST[x.state]||x.state)} · ${x.findings_new||0} hallazgos nuevos</span></div>`).join('')}</div>`}
+function egressLine(e){if(!e||(!e.enabled&&!e.connections))return '';
+  return `<div class="src" style="margin-top:10px" title="egress guard: proxy local por el que salen httpx y nuclei">Salida por el proxy: <b>${e.connections}</b> conexiones a <b>${e.hosts}</b> hosts, <b style="color:${e.blocked?'var(--crit)':'inherit'}">${e.blocked}</b> bloqueadas${e.blocked_hosts&&e.blocked_hosts.length?' · última bloqueada: '+esc(e.blocked_hosts[0].host)+' ('+esc(e.blocked_hosts[0].reason)+')':''}${e.enabled?'':' · proxy desactivado'}</div>`}
+function renderLive(g){
+  const el=$('#detLive');if(!el)return;
+  const on=g&&g.state==='running'&&g.alive;
+  el.classList.toggle('on',!!on);
+  if($('#detStop'))$('#detStop').style.display=on?'':'none';
+  if($('#detRun'))$('#detRun').style.display=on?'none':'';
+  if(!g){el.innerHTML='<div class="ttl"><b>Sin escanear todavía</b><span class="src">pulsa Escanear para lanzar recon y, si está autorizado, el escaneo activo</span></div>';return}
+  const st={running:'Escaneando ahora',terminado:'Último escaneo terminado',detenido:'Escaneo detenido',interrumpido:'Escaneo interrumpido',error:'El escaneo terminó con error'}[g.state]||g.state;
+  if(g.untracked&&on){el.innerHTML=`<div class="ttl"><b><span class="blink"></span>Escaneando ahora</b><span class="src">empezó ${ago(g.started)} · ${esc(g.ambito==='auto'?'ronda automática':g.ambito||'')}</span></div>
+    <div class="bar2" style="margin-top:12px"><div style="width:100%;opacity:.35"></div></div>
+    <div class="src" style="margin-top:8px">${esc(g.detail||'')} · el detalle por fases se verá desde el próximo escaneo</div>`;return}
+  const cur=(g.phases||[]).find(x=>x.state==='running');
+  const n=g.nuclei,pct=on&&cur&&cur.key==='activo'&&n?n.percent:null;
+  el.innerHTML=`<div class="ttl"><b>${on?'<span class="blink"></span>':''}${st}</b><span class="src">${on?'empezó '+ago(g.started):g.ended?'terminó '+ago(g.ended):''}${g.summary?' · '+esc(g.summary):''}</span></div>
+    <div class="steps5">${(g.phases||[]).map(x=>`<div class="${x.state||''}"><b>${esc(x.label)}</b>${x.state==='running'?esc(x.detail||'en marcha'):x.state==='done'?(x.summary?esc(x.summary):'hecho'):x.state==='detenido'?'detenido':'—'}</div>`).join('')}</div>
+    ${on?`<div class="bar2"><div style="width:${pct??(cur?((g.phases.findIndex(x=>x.key===cur.key)+0.5)/g.phases.length*100):5)}%"></div></div>
+      <div class="src" style="margin-top:8px">${cur?esc(cur.detail||cur.label):'preparando…'}${n?` · ${n.percent}% · ${n.requests||0}/${n.total||'?'} peticiones · ${n.matched||0} coincidencias · ${n.rps||0} req/s`:''}</div>`:''}`;
+}
+async function liveTick(force){
+  if(state.tab!=='det'||!state.detSlug)return;
+  try{const g=await api('/api/progress/'+state.detSlug);renderLive(g);
+    const was=state.detWasOn,on=g&&g.state==='running'&&g.alive;state.detWasOn=on;
+    if((was&&!on)||force)openProgram(state.detSlug)}catch(e){}}
+setInterval(liveTick,4000);
+function mobileBlock(m,s){
+  if(!m||!s||(!(s.android||[]).length&&!m.apks.length))return '';
+  const H=t=>`<h3 style="font:600 12px var(--mono);color:var(--mut);margin:18px 0 8px;letter-spacing:.12em">${t}</h3>`;
+  const an=m.analisis.map(a=>`<div class="kv"><span>${esc(a.apk)}</span><span>${esc(a.package||'')} · ${a.endpoints_en_scope} endpoints en scope · ${a.secretos} secretos · ${(a.firebase||[]).length} firebase · `
+    +`debuggable ${a.manifest&&a.manifest.debuggable?'<b style="color:var(--crit)">sí</b>':'no'} · ${(a.manifest&&a.manifest.exported_sin_permiso||[]).length} exportados · ${(a.manifest&&a.manifest.deeplinks||[]).length} deeplinks</span></div>`).join('');
+  return H('APPS MÓVILES')+`<div class="hint" style="margin-bottom:6px">Android en scope: ${esc((s.android||[]).join(', ')||'—')}. AutoHunter no descarga APKs de mirrors: sácalo de tu móvil o de Google Play y déjalo en<br><code>${esc(m.dir)}</code> — la siguiente ronda lo decompila con jadx (sin ejecutarlo).</div>`
+    +(m.apks.length?`<div class="mono" style="font-size:12px">APKs: ${m.apks.map(esc).join(', ')}</div>`:'')+an;
+}
+function huntBlock(h){
+  const H=t=>`<h3 style="font:600 12px var(--mono);color:var(--mut);margin:18px 0 8px;letter-spacing:.12em">${t}</h3>`;
+  if(!h||(!h.plan&&!h.brief&&!h.queued))return '';
+  if(h.plan)return H('PLAN DE CAZA (Claude)')+`<pre class="box" style="max-height:420px">${esc(h.plan)}</pre><div class="hint">Ninguna tarea se ejecuta sola: hazlas en sesión con Claude, a ritmo humano y con el UA del programa.</div>`;
+  return H('PLAN DE CAZA')+`<div class="note">${h.queued?'Brief en cola: la tarea de Claude (cada 4 h) escribirá el plan. Si lo quieres ya, pídeselo en una sesión.':'Brief generado, sin plan todavía.'}</div>`
+    +(h.brief?`<details><summary class="mono" style="cursor:pointer;font-size:12px">ver brief (${h.brief.length} car.)</summary><pre class="box" style="max-height:300px">${esc(h.brief)}</pre></details>`:'');
+}
+function passiveBlock(ps){
+  const H=t=>`<h3 style="font:600 12px var(--mono);color:var(--mut);margin:18px 0 8px;letter-spacing:.12em">${t}</h3>`;
+  if(!ps||!ps.summary)return H('RECON PASIVO')+'<div class="empty">pendiente (corre en la próxima ronda, 0 tráfico al objetivo)</div>';
+  const s=ps.summary,it=ps.items;
+  const kv=[['URLs históricas',s.urls_historicas],['Endpoints API',it.api_n],['URLs con parámetros',it.param_url_n],['Ficheros sensibles archivados',it.file_n],
+    ['JS archivados analizados',s.js],['Endpoints sacados de JS',it.js_endpoint_n],['Secretos en JS archivado',s.js_secretos],['CNAME colgantes (takeover)',s.takeover_candidatos],
+    ['Servicios (Shodan, sin escanear)',it.service_n],['CVE según Shodan',s.cves_shodan],['IPs internas en DNS público',it.private_ip_n]];
+  const list=(k,label)=>it[k]&&it[k].length?`<details style="margin:6px 0"><summary class="mono" style="cursor:pointer;font-size:12px">${label} (${it[k+'_n']})</summary><pre class="box" style="max-height:260px">${esc(it[k].join('\n'))}</pre></details>`:'';
+  return H('RECON PASIVO · '+esc(s.when||''))+`<div class="kv">${kv.map(([a,b])=>`<span>${a}</span><span>${b??0}</span>`).join('')}</div>`
+    +list('api','Endpoints API')+list('file','Ficheros sensibles archivados')+list('js_endpoint','Endpoints en JS archivado')
+    +list('param_url','URLs con parámetros')+list('service','Servicios (Shodan InternetDB)')+list('private_ip','IPs internas');
+}
+function techTags(t){try{return JSON.parse(t||'[]').map(x=>{const[n,v]=x.split(':');return v&&v.length<20?`<span class="tag ver">${esc(n)} ${esc(v)}</span>`:`<span class="tag">${esc(n)}</span>`}).join('')}catch(e){return''}}
+function closeDrawer(){$('#drawer').classList.remove('open')}
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if($('#drawer').classList.contains('open'))closeDrawer();else if(state.tab==='det')closeDetail()});
+
+let invT;
+$('#invQ').oninput=()=>{clearTimeout(invT);invT=setTimeout(loadInventory,250)};
+async function loadInventory(){
+  const q=$('#invQ').value.trim(),d=await api('/api/inventory?q='+encodeURIComponent(q));
+  $('#cIn').textContent=d.tech.length;
+  $('#techCloud').innerHTML=d.tech.length?d.tech.map(t=>`<button onclick="$('#invQ').value='${esc(t.name.replace(/'/g,''))}';loadInventory()" title="${esc(t.programs.join(', '))}">${esc(t.name)}${t.versions.length?' <span style="color:var(--acc2)">'+esc(t.versions.slice(0,3).join(' '))+'</span>':''}<em>${t.count}</em></button>`).join(''):'<div class="empty">sin inventario — inscribe programas</div>';
+  $('#invHint').textContent=q?`${d.hits.length} coincidencias`:'escribe una tecnología';
+  $('#invBody').innerHTML=q?(d.hits.length?d.hits.map(a=>`<tr><td class="m">${esc(a.slug.slice(0,28))}</td><td class="m"><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.url)}</a></td><td class="m">${a.status}</td><td class="m">${esc(a.server||'')}</td><td>${techTags(a.tech)}</td></tr>`).join(''):'<tr><td colspan="5" class="empty">nadie lo corre (todavía)</td></tr>'):'<tr><td colspan="5" class="empty">ej. “grafana” → todos los hosts en scope que la ejecutan</td></tr>';
+}
+
+async function loadClaude(){
+  const c=await api('/api/claude');
+  $('#qBlock').innerHTML=c.queue.length?c.queue.map(q=>`<div class="runlist"><div><span class="tn">${esc(q.name.split('_')[0])}</span><span>${esc(q.name.replace(/^\w+?_/,''))}</span><span>${ago(new Date(q.mtime*1000))}</span></div></div>`).join(''):'<div class="empty">cola vacía ✓</div>';
+  $('#triBlock').innerHTML=c.triage.length?c.triage.map(t=>`<details style="margin-bottom:8px"><summary class="mono" style="cursor:pointer;font-size:12px">${esc(t.name)}</summary><pre class="box">${esc(t.text)}</pre></details>`).join(''):'<div class="empty">sin informes de triaje aún</div>';
+}
+
+async function loadLog(){
+  const l=await api('/api/log?n=400');
+  const html=l.map(x=>{let c='';if(/ERROR|Traceback|stderr/.test(x))c='err';else if(/NUEVO|nuevas|hallazgos nuevos|cruces/.test(x))c='ok';else if(/NO permitido|bloqueado/.test(x))c='warn';else if(/ wsl /.test(x))c='tool';
+    return `<div class="${c}">${esc(x).replace(/^\[([^\]]+)\]/,'<span class="ts">[$1]</span>')}</div>`}).join('');
+  const el=$('#log');el.innerHTML=html;if(state.follow)el.scrollTop=el.scrollHeight;
+}
+$('#follow').onclick=e=>{state.follow=!state.follow;e.target.classList.toggle('on',state.follow)};
+
+const EVK={program_new:'🆕 programa',scope_added:'➕ scope',scope_removed:'➖ scope',rules_changed:'📜 reglas',subdomain_new:'🌐 subdominio',
+  url_new:'🔗 URL viva',version_change:'⬆ versión',tech_change:'🧩 tecnología',api_new:'🔌 API',file_new:'📄 fichero',js_endpoint_new:'📜 JS',takeover:'🎯 takeover',finding:'🧪 hallazgo',nday_match:'🧬 n-day'};
+state.nvKind='';state.nvUnseen=true;
+$('#nvUnseen').onclick=e=>{state.nvUnseen=!state.nvUnseen;e.target.classList.toggle('on',state.nvUnseen);loadEvents()};
+const prCol=p=>p>=85?'var(--crit)':p>=65?'var(--high)':p>=50?'var(--med)':'var(--mut)';
+async function loadEvents(){
+  const d=await api('/api/events?unseen='+(state.nvUnseen?1:0)+(state.nvKind?'&kind='+state.nvKind:''));
+  $('#cNv').textContent=d.unseen||'';
+  $('#nvChips').innerHTML=[['','todas',d.unseen],...Object.entries(d.by_kind).map(([k,n])=>[k,EVK[k]||k,n])]
+    .map(([k,l,n])=>`<span class="chip ${state.nvKind===k?'on':''}" data-k="${k}">${esc(l)} ${n||''}</span>`).join('');
+  $$('#nvChips .chip').forEach(c=>c.onclick=()=>{state.nvKind=c.dataset.k;loadEvents()});
+  $('#nvList').innerHTML=d.items.length?d.items.map(e=>`<div class="ev ${e.seen?'':'unseen'}">
+    <div class="pr" style="color:${prCol(e.prio)}">${e.prio}<small>PRIO</small></div>
+    <div><div class="tt">${esc(e.title)}</div><div class="meta">${esc(EVK[e.kind]||e.kind)} · <a href="#" onclick="openProgram('${esc(e.slug)}');return false">${esc(e.slug)}</a> · ${ago(e.ts)}</div>
+      ${e.detail?`<details><summary>detalle</summary><pre class="box" style="max-height:240px">${esc(e.detail)}</pre></details>`:''}</div>
+    <div>${e.seen?'':`<button class="btn sm" onclick="act('events_seen',{ids:[${e.id}]}).then(loadEvents)">visto</button>`}</div></div>`).join('')
+    :'<div class="empty">Sin novedades. El recon delta corre una vez al día; la primera pasada de cada programa crea la línea base.</div>';
+}
+let tick=0;
+loadSettings();setInterval(loadSettings,10000);
+loadEvents();setInterval(()=>{if(state.tab!=='nv')api('/api/events?unseen=1').then(d=>$('#cNv').textContent=d.unseen||'')},15000);
+async function refresh(){
+  try{
+    const o=await api('/api/overview');renderPipe(o);
+    if(state.tab==='ov'){renderOverview(o);loadRecent()}else{ $('#cFi').textContent=SEV.reduce((a,s)=>a+(o.findings[s]||0),0);$('#cCl').textContent=o.queue.length||'';$('#lastWatch').textContent=o.last_watch?ago(o.last_watch):'—';$('#nextRun').textContent=o.sched&&o.sched.next?ago(o.sched.next):'—';$('#lastNday').textContent=o.last_nday||'—'}
+    if(state.tab==='pr'||tick%6===0)await loadPrograms();
+    if(state.tab==='fi')loadFindings();
+    if(state.tab==='in'&&tick%4===0)loadInventory();
+    if(state.tab==='cl')loadClaude();
+    if(state.tab==='lg')loadLog();
+    if(state.tab==='nv')loadEvents();
+    if(state.tab==='st')loadSettings();
+    if(state.tab==='cli')loadClients();
+    if(state.tab==='pl')loadPlatforms();
+    $('#upd').textContent='actualizado '+new Date().toLocaleTimeString();
+  }catch(e){$('#upd').textContent='⚠ sin conexión con dashboard.py'}
+  tick++;
+}
+refresh();loadInventory();
+setInterval(()=>{if(state.tab==='lg')loadLog()},3000);
+setInterval(refresh,5000);
+</script>
+</body>
+</html>

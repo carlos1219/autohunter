@@ -1,0 +1,11 @@
+[tool.ruff]
+line-length = 140
+target-version = "py311"
+
+[tool.ruff.lint]
+# Solo errores reales: sintaxis, nombres sin definir, imports rotos o sin usar, variables muertas
+select = ["E9", "F63", "F7", "F82", "F401", "F811", "F841"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

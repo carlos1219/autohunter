@@ -1,0 +1,17 @@
+# Datos de escaneo, políticas por programa, BD, logs: NUNCA al repo
+data/
+*.db
+*.log
+*.out
+install.log
+
+# Secretos (token de Telegram, api_key MobSF)
+config.yaml
+
+# Binarios / artefactos
+*.apk
+*.xapk
+*.lnk
+__pycache__/
+*.pyc
+.venv/

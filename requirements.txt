@@ -1,0 +1,4 @@
+requests>=2.31
+pyyaml>=6.0
+dnspython>=2.6
+reportlab>=4.0

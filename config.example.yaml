@@ -1,0 +1,47 @@
+# Copia este fichero a config.yaml y rellena lo que falte.
+ywh_username: your_handle          # se usa en la cabecera estándar "YesWeHack: <user>" si la política la pide
+
+telegram:
+  bot_token: ""                     # crea el bot con @BotFather
+  chat_id: ""                       # tu chat id (escribe al bot y mira getUpdates)
+
+wsl_distro: Ubuntu
+wsl_tools: "~/go/bin"               # dónde están nuclei/subfinder/httpx/dnsx/katana dentro de WSL
+wsl_bin: "~/bin"                    # apkeep
+
+mobile:                             # apps Android en scope (Google Play vía apkeep + jadx, sin ejecutar nada)
+  parallel: 2                       # análisis a la vez (máx. 4); cada uno usa jadx_threads hilos y jadx_heap de RAM
+  max_apps_per_round: 4             # tope por ronda de 2 h; las de más bounty primero
+  jadx_threads: 4
+  jadx_heap: "3g"
+  full_decompile: true              # fase 2: código completo + reglas de código inseguro (lento)
+
+mobsf:                              # opcional: análisis estático de APKs en scope
+  url: "http://127.0.0.1:8000"
+  api_key: ""
+
+egress:                             # egress guard (ah/egress.py): proxy local por el que salen httpx/nuclei
+  enabled: false                    # true = cada ronda levanta su proxy; registra y BLOQUEA lo que esté fuera de scope
+  host: auto                        # auto = IP del host Windows vista desde WSL2 (ip route show default), o 127.0.0.1
+  port: 0                           # 0 = puerto libre al azar en cada ronda
+  allow_clients: []                 # redes extra que pueden usar el proxy (la /20 de WSL y loopback ya lo están)
+
+defaults:
+  max_rps: 5                        # techo global; la política de cada programa puede bajarlo
+  nuclei_severity: "low,medium,high,critical"
+  nuclei_exclude_tags: "dos,fuzz,intrusive,bruteforce,brute-force,default-login"
+  httpx_ports: "80,443,8080,8443"
+
+fp:                                 # menos falsos positivos (ah/verify.py)
+  reverify_max: 10                  # re-verificaciones de nuclei por programa y ronda (0 = desactivado)
+  silence_after: 3                  # descartes de una misma regla para silenciarla sola...
+  silence_min_programs: 2           # ...repartidos en al menos estos programas
+
+filters:
+  only_bounty: false                # true = ignora VDPs sin recompensa
+  min_reward_max: 0                 # ignora programas con bounty máximo por debajo de esto
+
+# Quién firma las cartas de autorización y los informes PDF de clientes
+auditor:
+  name: "Tu Nombre"
+  handle: "@tu_alias"
