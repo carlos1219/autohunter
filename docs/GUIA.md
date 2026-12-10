@@ -1,5 +1,7 @@
 # AutoHunter — guía de uso
 
+> English version: [USAGE.md](USAGE.md).
+
 Vigila YesWeHack y, cuando entra un programa (o cambia su scope/reglas), lanza el pipeline
 respetando SUS reglas. Claude solo interviene sobre resúmenes pequeños → pocos tokens.
 

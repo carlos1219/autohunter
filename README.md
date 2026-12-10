@@ -132,7 +132,7 @@ powershell -ExecutionPolicy Bypass -File register_task.ps1   # every 2 h
 ```
 
 Then schedule a Claude task with [CLAUDE_TASK.md](CLAUDE_TASK.md) (rules → policy, triage).
-Full guide in Spanish: [docs/GUIA.md](docs/GUIA.md).
+Full usage guide: [docs/USAGE.md](docs/USAGE.md) (en español: [docs/GUIA.md](docs/GUIA.md)).
 
 ### CLI cheatsheet
 
