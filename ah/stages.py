@@ -1,5 +1,5 @@
 """Etapas del pipeline. Todo lo que toca un objetivo pasa por Scope.allows() y la política."""
-import hashlib, json, datetime as dt
+import hashlib, json, re, datetime as dt
 import requests
 from .core import (cfg, db, log, notify, pdir, wsl, tool, header_args, add_finding, to_wsl,
                    kv_get, kv_set, QUEUE, now)
@@ -394,6 +394,63 @@ def ingest_nuclei(slug, path):
 
 
 # ================================================================ N-DAY
+# Palabras que no identifican un producto: "Drupal Core" no debe casar con "Sitecore" ni "ASP.NET Core".
+KEV_GENERIC = {"core", "server", "manager", "platform", "web", "enterprise", "suite", "management", "console",
+               "service", "services", "system", "systems", "application", "applications", "software", "product",
+               "products", "multiple", "edition", "framework", "client", "gateway", "cloud", "os", "for", "and",
+               "the", "of", "pro", "plus", "center", "data", "portal", "module", "plugin", "http", "https", "labs",
+               "group", "inc", "corporation", "foundation", "project", "technologies", "software"}
+# Palabras de producto demasiado comunes para fiarse sin el fabricante ("SAP Commerce Cloud" ≠ Salesforce).
+KEV_COMMON = {"commerce", "connect", "secure", "exchange", "access", "remote", "desktop", "files", "file", "transfer",
+              "router", "firewall", "mail", "messaging", "network", "print", "search", "office", "explorer", "player",
+              "reader", "studio", "storage", "backup", "monitor", "analytics", "identity", "directory", "database",
+              "mobile", "email", "content", "share", "sync", "point", "smart", "vision", "control", "security"}
+# Fabricantes con cientos de productos: sin producto concreto no se cruza por fabricante.
+KEV_BROAD_VENDORS = {"microsoft", "apple", "google", "oracle", "cisco", "ibm", "adobe", "apache", "linux", "samsung"}
+# Productos de escritorio/cliente: un host web que "corre Windows" o "Java" no es un candidato remoto.
+KEV_NOT_REMOTE = {"windows", "win32k", "java se", "net framework", "internet explorer", "office", "chrome", "chromium",
+                  "edge", "acrobat", "acrobat reader", "flash player", "safari", "ios", "android", "word", "excel"}
+
+
+def _words(s):
+    return re.findall(r"[a-z0-9]+", (s or "").lower())
+
+
+def kev_matches(vendor, product, techs):
+    """¿Alguna tecnología detectada (httpx `Nombre:versión` o cabecera Server) ES el producto del KEV?
+
+    Palabras completas (no subcadenas) dentro de UNA misma tecnología:
+    - producto distintivo (Confluence, WebLogic, Grafana) → basta el producto;
+    - producto con palabras comunes (Commerce Cloud, Connect Secure) → producto + fabricante;
+    - producto genérico (Core, HTTP Server) → fabricante (+ producto si el fabricante es enorme: Apache, Microsoft…);
+    - productos de escritorio (Windows, Java SE…) → nunca.
+    """
+    pw, vw = _words(product), _words(vendor)
+    if " ".join(pw) in KEV_NOT_REMOTE:
+        return False
+    sig_p = [w for w in pw if w not in KEV_GENERIC and len(w) > 2]
+    sig_v = [w for w in vw if w not in KEV_GENERIC and len(w) > 1][:1]
+    broad = " ".join(vw) in KEV_BROAD_VENDORS
+    if broad and set(sig_p) <= set(vw):              # "Microsoft Multiple Products", "Apache Apache"
+        sig_p = []
+        need = sig_v + [w for w in pw if w not in {"and", "the", "of", "for"} and w not in vw]
+        if len(need) < 2:
+            return False
+    elif not sig_p:
+        need = sig_v
+    elif all(w in KEV_COMMON or len(w) < 5 for w in sig_p):
+        need = sig_p + sig_v
+    else:
+        need = sig_p
+    if not need:
+        return False
+    for t in techs:
+        name = set(_words(str(t).split(":")[0]))
+        if all(w in name for w in need):
+            return True
+    return False
+
+
 def nday(slugs=None):
     """1) actualiza templates y lanza SOLO los nuevos contra el inventario permitido (de `slugs`, o de todos).
        2) cruza CISA KEV recientes con la tecnología detectada en todos los programas."""
@@ -414,14 +471,10 @@ def nday(slugs=None):
         cut = (dt.date.today() - dt.timedelta(days=60)).isoformat()
         fresh = [v for v in fresh if v["dateAdded"] >= cut]
     hits = []
+    assets = con.execute("select slug,url,tech,server from assets").fetchall()
     for v in fresh:
-        prod = v["product"].lower()
-        words = [w for w in prod.replace("/", " ").split() if len(w) > 3]
-        if not words:
-            continue
-        for a in con.execute("select slug,url,tech,server from assets").fetchall():
-            blob = (a["tech"] + " " + (a["server"] or "")).lower()
-            if all(w in blob for w in words[:2]):
+        for a in assets:
+            if kev_matches(v["vendorProject"], v["product"], json.loads(a["tech"] or "[]") + [a["server"] or ""]):
                 hits.append((v, a))
     kv_set(con, "kev_seen", sorted(seen | {v["cveID"] for v in kev["vulnerabilities"]}))
     for v, a in hits:
