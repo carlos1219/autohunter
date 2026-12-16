@@ -1,0 +1,13 @@
+name: Bug
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: {label: What happened, description: "Steps to reproduce and expected result"}
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes: {label: Commit or version}
+  - type: markdown
+    attributes: {value: "Security issues: do not file them here, see SECURITY.md. Never paste real program or client data."}

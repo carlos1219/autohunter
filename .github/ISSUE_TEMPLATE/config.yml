@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/carlos1219/autohunter/security/advisories/new
+    about: Private report, not a public issue.
