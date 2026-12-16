@@ -19,7 +19,7 @@ where *every* packet is gated by the target program's own rules.
 
 ---
 
-> **TL;DR for reviewers** — ~15k lines of Python, 278 tests, CI (ruff + pytest), a hardened local web UI
+> **TL;DR for reviewers** — ~8k lines of Python, 278 tests, CI (ruff + pytest), a hardened local web UI
 > (127.0.0.1 only, session token, Host/Origin checks) and a design where *deterministic code enforces
 > what an LLM interpreted*. Demo with fictitious data: `python demo/seed_demo.py`, or Docker below.
 
