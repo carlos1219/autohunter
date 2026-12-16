@@ -30,7 +30,7 @@ def test_carta_con_y_sin_etiquetas(tmp_path, monkeypatch):
 class FakeDS:
     def __init__(self):
         self.calls, self.sub = [], {"id": 77, "status": "pending", "submitters": [
-            {"role": "Propietario", "email": "abel@firma.test", "values": []}, {"role": "Auditor", "email": "c@x.test"}]}
+            {"role": "Propietario", "email": "owner@firma.test", "values": []}, {"role": "Auditor", "email": "c@x.test"}]}
 
     uploaded = True            # simula que el operador subió la carta y colocó los campos en DocuSeal
     fields = (("Firma", "signature", "o"), ("Acepto", "checkbox", "o"), ("Fecha", "date", "o"),
@@ -65,12 +65,12 @@ def test_enviar_a_firmar(ds):
     slug = _cliente("Envio SL")
     with pytest.raises(ValueError):
         signing.send(slug, "no-es-un-email")
-    msg = signing.send(slug, "abel@firma.test")
+    msg = signing.send(slug, "owner@firma.test")
     method, path, kw = ds.calls[-1]
     body = kw["json"]
     assert path == "/submissions" and body["template_id"] == 5 and body["send_email"] and body["order"] == "preserved"
     assert [s["role"] for s in body["submitters"]] == ["Propietario", "Auditor"]
-    assert "{{submitter.link}}" in body["message"]["body"] and "abel@firma.test" in msg
+    assert "{{submitter.link}}" in body["message"]["body"] and "owner@firma.test" in msg
     sg = clients.load(slug)["signing"]
     assert sg["submission_id"] == 77 and sg["ref"] == signing.ref(clients.load(slug))
     q = next(kw["params"]["q"] for m, p, kw in ds.calls if p == "/templates")
@@ -82,13 +82,13 @@ def test_sin_plantilla_o_sin_campos_no_envia(ds):
     slug = _cliente("Sin Plantilla SL")
     ds.uploaded = False
     with pytest.raises(ValueError, match="Carta DocuSeal"):
-        signing.send(slug, "abel@firma.test")
+        signing.send(slug, "owner@firma.test")
     ds.uploaded, ds.fields = True, (("Email", "text", "o"),)     # subida sin colocar firma ni casilla
     with pytest.raises(ValueError, match="firma de Propietario.*casilla"):
-        signing.send(slug, "abel@firma.test")
+        signing.send(slug, "owner@firma.test")
     ds.fields, ds.roles = FakeDS.fields, ("Primera Parte", "Segunda Parte")   # firmantes sin renombrar
     with pytest.raises(ValueError, match="Propietario"):
-        signing.send(slug, "abel@firma.test")
+        signing.send(slug, "owner@firma.test")
     assert not any(p == "/submissions" and m == "POST" for m, p, kw in ds.calls)
 
 
@@ -106,12 +106,12 @@ def test_ref_cambia_con_las_condiciones():
 def test_firma_completa_activa_la_autorizacion(ds, monkeypatch):
     from ah import signing, clients, policy as pol
     slug = _cliente("Completa SL")
-    signing.send(slug, "abel@firma.test")
+    signing.send(slug, "owner@firma.test")
     assert not pol.active_allowed(pol.load(slug))
     assert signing.check(slug).startswith("Enviado")
     ds.sub = {"id": 77, "status": "completed", "completed_at": "x", "combined_document_url": "https://tunel.example/f/1",
               "audit_log_url": "https://tunel.example/f/2", "submitters": [
-                  {"role": "Propietario", "email": "abel@firma.test", "completed_at": "2026-11-27T12:00:00Z",
+                  {"role": "Propietario", "email": "owner@firma.test", "completed_at": "2026-11-27T12:00:00Z",
                    "values": [{"field": "Acepto", "value": True}]},
                   {"role": "Auditor", "email": "c@x.test", "completed_at": "2026-11-27T12:05:00Z"}]}
     pedidas = []
@@ -119,21 +119,21 @@ def test_firma_completa_activa_la_autorizacion(ds, monkeypatch):
     assert signing.check(slug).startswith("Firmado")
     assert all(u.startswith("http://127.0.0.1:3000/") for u in pedidas)       # se descarga por la URL local
     c = clients.load(slug)
-    assert c["doc"]["source"] == "docuseal" and c["doc"]["signer"] == "abel@firma.test"
+    assert c["doc"]["source"] == "docuseal" and c["doc"]["signer"] == "owner@firma.test"
     assert pol.active_allowed(pol.load(slug))
 
 
 def test_firma_sin_aceptar_o_de_otro_email_no_vale(ds, monkeypatch):
     from ah import signing, policy as pol
     slug = _cliente("Dudosa SL")
-    signing.send(slug, "abel@firma.test")
+    signing.send(slug, "owner@firma.test")
     monkeypatch.setattr(signing.requests, "get", lambda url, **k: type("R", (), {"content": PDF})())
     base = {"id": 77, "status": "completed", "combined_document_url": "http://h/f", "audit_log_url": None}
     ds.sub = {**base, "submitters": [{"role": "Propietario", "email": "otro@evil.test", "completed_at": "x",
                                       "values": [{"field": "Acepto", "value": True}]}]}
     with pytest.raises(ValueError):
         signing.check(slug)
-    ds.sub = {**base, "submitters": [{"role": "Propietario", "email": "abel@firma.test", "completed_at": "x",
+    ds.sub = {**base, "submitters": [{"role": "Propietario", "email": "owner@firma.test", "completed_at": "x",
                                       "values": [{"field": "Acepto", "value": False}]}]}
     with pytest.raises(ValueError):
         signing.check(slug)
@@ -143,8 +143,8 @@ def test_firma_sin_aceptar_o_de_otro_email_no_vale(ds, monkeypatch):
 def test_rechazo(ds):
     from ah import signing, clients
     slug = _cliente("Rechaza SL")
-    signing.send(slug, "abel@firma.test")
-    ds.sub = {"id": 77, "status": "declined", "submitters": [{"role": "Propietario", "email": "abel@firma.test",
+    signing.send(slug, "owner@firma.test")
+    ds.sub = {"id": 77, "status": "declined", "submitters": [{"role": "Propietario", "email": "owner@firma.test",
                                                                "declined_at": "x"}]}
     assert "rechazado" in signing.check(slug)
     assert clients.load(slug)["signing"]["status"] == "rechazado" and not clients.load(slug)["doc"]

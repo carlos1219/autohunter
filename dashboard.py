@@ -5,7 +5,7 @@
 Las acciones (POST /api/action) exigen el token de sesión que va incrustado en la página
 y un Host/Origin local: otra web abierta en tu navegador no puede dispararlas.
 """
-import json, re, secrets, sqlite3, subprocess, time, sys
+import json, os, re, secrets, sqlite3, subprocess, time, sys
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
@@ -18,6 +18,8 @@ from ah import verify as fpverify                             # menos FP: ruido 
 
 HTML = ROOT / "dashboard" / "index.html"
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 8765
+# Solo loopback salvo en el contenedor de demo (AH_BIND=0.0.0.0): allí el puerto se publica únicamente en 127.0.0.1 del host.
+BIND = os.environ.get("AH_BIND", "127.0.0.1")
 TOKEN = secrets.token_urlsafe(24)
 LOCAL_HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
 SEV = ["critical", "high", "medium", "low", "info"]
@@ -548,4 +550,4 @@ if __name__ == "__main__":
     import os
     if not os.environ.get("AH_NO_BOT"):          # un solo proceso puede hacer polling del bot
         telegram.start_bot()
-    ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()
+    ThreadingHTTPServer((BIND, PORT), H).serve_forever()

@@ -8,16 +8,20 @@ where *every* packet is gated by the target program's own rules.
 
 [![CI](https://github.com/carlos1219/autohunter/actions/workflows/ci.yml/badge.svg)](https://github.com/carlos1219/autohunter/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11-3776AB?logo=python&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-250%2B-brightgreen)
+![Tests](https://img.shields.io/badge/tests-278%20passing-brightgreen)
 ![Lint](https://img.shields.io/badge/lint-ruff-D7FF64)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 ![LLM](https://img.shields.io/badge/LLM-Claude-D97757)
 
-<img src="docs/img/overview.png" alt="AutoHunter control panel" width="900">
+<img src="docs/img/demo.gif" alt="AutoHunter control panel (demo data)" width="900">
 
 </div>
 
 ---
+
+> **TL;DR for reviewers** — ~15k lines of Python, 278 tests, CI (ruff + pytest), a hardened local web UI
+> (127.0.0.1 only, session token, Host/Origin checks) and a design where *deterministic code enforces
+> what an LLM interpreted*. Demo with fictitious data: `python demo/seed_demo.py`, or Docker below.
 
 ## Why
 
@@ -119,6 +123,12 @@ $env:AH_HOME="demo\home"; python dashboard.py 8765
 
 Open <http://127.0.0.1:8765>. The demo never sends a packet anywhere.
 
+Or with Docker (published on loopback only):
+
+```bash
+docker build -t autohunter-demo . && docker run --rm -p 127.0.0.1:8765:8765 autohunter-demo
+```
+
 ## Real setup
 
 AutoHunter runs on Windows 11 with the security tooling inside WSL (Ubuntu).
@@ -143,6 +153,17 @@ python hunter.py replicate CVE-2021-40438          affected programs, KEV, templ
 python hunter.py rules-digest 10                   compact rules for the LLM
 python hunter.py finding-status 12,13 descartado "reason"
 ```
+
+## Engineering decisions worth a look
+
+- **LLM proposes, code disposes.** Claude never executes anything: it writes a JSON policy that a
+  small, tested gate (`ah/policy.py`, `ah/scope.py`) enforces. A failed or ambiguous read degrades to passive.
+- **Fail closed everywhere.** Unknown platform, expired client letter, 429/WAF challenge, missing
+  header → the run stops instead of continuing.
+- **Egress guard.** Even if a tool misbehaves, a local proxy refuses out-of-scope hosts (`ah/egress.py`).
+- **Tests target the dangerous parts first**: scope matching, policy parsing, CSRF/DNS-rebinding on
+  the panel, client authorization windows, report generation.
+- **Cheap by design**: the pipeline is plain Python + Go tools; the LLM sees compact digests only.
 
 ## Safety by design
 
@@ -176,6 +197,10 @@ Python 3.11 · SQLite · reportlab · requests · Go security tooling (ProjectDi
 Development followed a strict loop with Claude Code as a pair programmer: one `feat/*` branch per
 improvement → PR to `dev` → CI → `main`. The rules Claude follows in this repo are in
 [CLAUDE.md](CLAUDE.md); the scheduled task it runs is in [CLAUDE_TASK.md](CLAUDE_TASK.md).
+
+## Contributing & security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 
 ## Disclaimer
 
